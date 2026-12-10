@@ -4,7 +4,8 @@ The card shown in the chat when someone asks to see a client. It is never saved 
 
 ## Fill rules
 
-- First, the rules for every HTML template: [CONTEXT.md](CONTEXT.md) ("HTML templates").
+The `crm` tool fills this template (`card`) and returns the finished HTML. Claude never fills or changes it. These rules say what the tool puts in each place; `{{name}}` is a value, `{{#name}}…{{/name}}` repeats or shows a block, and `{{^name}}…{{/name}}` shows a block when the value is empty.
+
 - The HTML is the artifact's whole content, titled `<Client Name>`.
 - Every number is shown in full, as on the Profile.
 - A blank field shows `–`.
@@ -23,74 +24,76 @@ The card shown in the chat when someone asks to see a client. It is never saved 
 <div class="card">
 <div class="head">
 <div>
-<h1>{{Name}}</h1>
-<div class="sub">{{Client type}}</div>
+<h1>{{name}}</h1>
+<div class="sub">{{client_type}}</div>
 </div>
 <div class="pills">
-<span class="pill {{active|inactive}}">{{Active|Inactive}}</span>
-<span class="pill">{{Existing|New}}</span>
-<span class="pill">{{English|Afrikaans}}</span>
+<span class="pill {{status_class}}">{{status}}</span>
+<span class="pill">{{sign_up}}</span>
+<span class="pill">{{language}}</span>
 </div>
 </div>
 <div class="body">
 <div class="group">
 <h2>Contact</h2>
 <dl>
-<dt>Phone</dt><dd class="num">{{Contact number}}</dd>
-<dt>Other numbers</dt><dd class="num">{{Additional numbers, comma separated, or –}}</dd>
-<dt>Email</dt><dd>{{Email}}</dd>
-<dt>Other emails</dt><dd>{{Additional emails, or –}}</dd>
-<dt>Postal</dt><dd>{{Postal address}}</dd>
-<dt>Physical</dt><dd>{{Physical address}}</dd>
+<dt>Phone</dt><dd class="num">{{phone}}</dd>
+<dt>Other numbers</dt><dd class="num">{{other_numbers}}</dd>
+<dt>Email</dt><dd>{{email}}</dd>
+<dt>Other emails</dt><dd>{{other_emails}}</dd>
+<dt>Postal</dt><dd>{{postal}}</dd>
+<dt>Physical</dt><dd>{{physical}}</dd>
 </dl>
 </div>
 <div class="group">
 <h2>Identity and tax</h2>
 <dl>
-<dt>Marital status</dt><dd>{{Marital status}}</dd>
-<dt>Tax number</dt><dd class="num">{{Income tax number}}</dd>
-<dt>ID number</dt><dd class="num">{{ID number, or –}}</dd>
-<dt>Passport</dt><dd class="num">{{Passport number, or –}}</dd>
+<dt>Marital status</dt><dd>{{marital}}</dd>
+<dt>Tax number</dt><dd class="num">{{tax_number}}</dd>
+<dt>ID number</dt><dd class="num">{{id_number}}</dd>
+<dt>Passport</dt><dd class="num">{{passport}}</dd>
 <dt>Income tax</dt><dd class="yes">Yes</dd>
-<dt>Provisional</dt><dd class="{{yes|no}}">{{Yes|No}}</dd>
-<dt>Rental income</dt><dd class="{{yes|no}}">{{Yes|No}}</dd>
+<dt>Provisional</dt><dd class="{{provisional_class}}">{{provisional}}</dd>
+<dt>Rental income</dt><dd class="{{rental_class}}">{{rental}}</dd>
 </dl>
 </div>
 <div class="group">
 <h2>Bank</h2>
 <dl>
-<dt>Bank</dt><dd>{{Bank}}</dd>
-<dt>Holder</dt><dd>{{Account holder}}</dd>
-<dt>Account</dt><dd class="num">{{Account number}}</dd>
-<dt>Branch</dt><dd class="num">{{Branch code}}</dd>
-<dt>Type</dt><dd>{{Account type}}</dd>
+<dt>Bank</dt><dd>{{bank}}</dd>
+<dt>Holder</dt><dd>{{holder}}</dd>
+<dt>Account</dt><dd class="num">{{account}}</dd>
+<dt>Branch</dt><dd class="num">{{branch}}</dd>
+<dt>Type</dt><dd>{{account_type}}</dd>
 </dl>
 </div>
 <div class="group">
 <h2>Practice</h2>
 <dl>
-<dt>Client type</dt><dd>{{Client type}}</dd>
-<dt>Practitioner</dt><dd>{{Practitioner name}}</dd>
-<dt>Office</dt><dd>{{Office name}}</dd>
-<dt>Balance due</dt><dd class="num">{{Balance due, or –}}</dd>
+<dt>Client type</dt><dd>{{client_type}}</dd>
+<dt>Practitioner</dt><dd>{{practitioner}}</dd>
+<dt>Office</dt><dd>{{office}}</dd>
+<dt>Balance due</dt><dd class="num">{{balance}}</dd>
 </dl>
 </div>
 <div class="group wide">
 <h2>Notes</h2>
-<p class="notes">{{Notes, or –}}</p>
+<p class="notes">{{notes}}</p>
 </div>
 </div>
 <div class="pages">
 <h2>Work pages · latest year or period</h2>
 <div class="grid">
-<!-- One .page block per page, in this order: Income Tax, Provisional Tax, Admin Penalty, FICA, Tax Clearance. -->
-<div class="page">
-<div class="t"><b>{{Page}}</b><span class="yr">{{latest year or period}}</span></div>
-<ul class="chips"><li>{{ticked status}}</li><li class="kpi">{{ticked KPI status}}</li></ul>
-<span class="complete">✓ Set As Complete</span>
+{{#pages}}
+<div class="page{{#off}} off{{/off}}">
+<div class="t"><b>{{page}}</b><span class="yr">{{period}}</span></div>
+{{#has_chips}}<ul class="chips">{{#chips}}<li{{#kpi}} class="kpi"{{/kpi}}>{{text}}</li>{{/chips}}</ul>{{/has_chips}}
+{{#none}}<span class="none">{{none}}</span>{{/none}}
+{{#complete}}<span class="complete">✓ Set As Complete</span>{{/complete}}
+</div>
+{{/pages}}
 </div>
 </div>
-</div>
-<div class="foot"><span>Client card · read only</span><span>Shown {{yyyy-mm-dd hh:mm}} for {{user name}}</span></div>
+<div class="foot"><span>Client card · read only</span><span>Shown {{shown}} for {{user}}</span></div>
 </div>
 ```

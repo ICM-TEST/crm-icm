@@ -18,4 +18,4 @@ The three reports are shown in the chat; only a markdown copy is ever saved, and
 
 ## HTML templates
 
-The card and the three reports. Copy the HTML exactly: change only the `{{...}}` placeholders and repeat the blocks the comments name. Never change the styles, layout, order or labels, so every card and report looks the same. `{{a|b}}`: write the one that applies, e.g. `active` or `inactive`. Names are shown, never slots. The foot shows the date and time it was made and the user name from the Project instruction.
+The card and the three reports. The `crm` tool fills them and returns finished HTML ([../shared/tool.md](../shared/tool.md), "Reports"), so every card and report looks the same and every count is exact. Never fill, copy or change one by hand. A change to the look is a system change, made by the system provider.

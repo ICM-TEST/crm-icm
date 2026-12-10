@@ -22,6 +22,9 @@ END
 |---|---|---|
 | `find-client` | Matches a typed name to a client | `data`, `name` |
 | `show` | A client's summary, or one entry with its timeline | `data`, `client`, optional `page`, `period` |
+| `card` | The client card, as finished HTML: [../skills/client-card.md](../skills/client-card.md) | `data`, `user`, `client` |
+| `report` | A report, as finished HTML: [../skills/reports.md](../skills/reports.md) | `data`, `user`, `type`, and that type's fields |
+| `activity` | Everything that happened on one client, newest first: ticks, notes and profile changes | `data`, `client` |
 | `plan` | Checks a change and returns the read-back and a `Base:` line. Saves nothing | `data`, `user`, `change`, and the fields of that change |
 | `apply` | Saves the change in `plan`, only if nothing changed since the read-back | the same fields as `plan`, plus `base` |
 | `version` | This system's version, and whether every file matches | none: send `{}` |
@@ -45,6 +48,19 @@ END
 - `period` is a year such as `2026`, or `1st Provisional 2027` on Provisional Tax.
 - `fields` maps each field to its value as said, for example `{"Office": "Harbour office"}`. `pick` does the same for the answers to a merge's questions.
 - A read-back that ends in questions has no `Base:` line: ask them, then plan again with the answers.
+
+## Reports
+
+`report` and `card` return a whole HTML page. Show it as an HTML artifact exactly as it came: never change, shorten or add to it. After `"save": true`, the first line is `Saved as <file>`, and the HTML follows a blank line.
+
+| `type` | Fields |
+|---|---|
+| `status` | `page`, `period`, then `status` (a list) or `complete`; optional `without`, `where`, `set_by`, `note_has`, `save` |
+| `history` | `client`; optional `pages` (a list), `open_only`, `save` |
+| `page` | `page`; optional `where`, `save` |
+| `clients` | optional `where`, `save` |
+
+`where` maps profile fields to values as said, the same as `fields` in a profile change.
 
 ## What comes back
 

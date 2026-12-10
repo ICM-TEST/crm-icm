@@ -159,3 +159,49 @@ def resolve_option(said: str, page: Page, names: dict[str, str], user: str) -> s
     if page.kpi:
         message += f" KPI: {join_or([shown(o, names) for o in page.kpi])}."
     raise Refused(message)
+
+
+@dataclass(frozen=True)
+class Step:
+    label: str
+    options: tuple[str, ...]
+
+
+PATHS = {
+    "Income Tax": (
+        Step("New Clients", ("New Clients",)), Step("Await Access", ("Await Access",)),
+        Step("Access Received", ("Access Received",)), Step("Docs Partially Received", ("Docs Partially Received",)),
+        Step("Docs Received", ("Docs Received",)),
+        Step("Prep In Progress", tuple(f"Prep In Progress – {s}" for s in STAFF_SLOTS)),
+        Step("Prepped", ("Prepped File", "Prepped Full", "E-filing Prepped Only")),
+        Step("Submitted", ("Submitted",)), Step("Invoiced", ("Invoiced",)), Step(COMPLETE, (COMPLETE,)),
+    ),
+    "Provisional Tax": (
+        Step("Docs Received", ("Docs Received",)), Step("Prepped", ("Prepped",)), Step("Submitted", ("Submitted",)),
+        Step("Invoiced", ("Invoiced",)), Step(COMPLETE, (COMPLETE,)),
+    ),
+    "Admin Penalty": (
+        Step("SARS Penalty Notice Issued", ("SARS Penalty Notice Issued",)), Step("Await Client", ("Await Client",)),
+        Step("Submitted", ("Submitted",)),
+        Step("Remittance Awarded or Remittance Denied", ("Remittance Awarded", "Remittance Denied")),
+        Step("Invoiced", ("Invoiced",)), Step("Paid", ("Paid",)), Step(COMPLETE, (COMPLETE,)),
+    ),
+    "FICA": (
+        Step("Requested By SARS", ("Requested By SARS",)), Step("Await Client", ("Await Client",)),
+        Step("Submitted", ("Submitted",)), Step("Invoiced", ("Invoiced",)), Step(COMPLETE, (COMPLETE,)),
+    ),
+    "Tax Clearance": (
+        Step("Requested", ("Requested",)), Step("Docs Partially Received", ("Docs Partially Received",)),
+        Step("Submitted", ("Submitted",)), Step("Invoiced", ("Invoiced",)), Step(COMPLETE, (COMPLETE,)),
+    ),
+}
+
+
+def on_path(page: Page, option: str) -> bool:
+    return any(option in step.options for step in PATHS[page.name])
+
+
+def chip_order(page: Page, options: list[str]) -> list[str]:
+    path = [o for step in PATHS[page.name] for o in step.options]
+    rank = {o: i for i, o in enumerate(path + list(page.status) + list(page.kpi or ()))}
+    return sorted(options, key=lambda o: rank.get(o, len(rank)))

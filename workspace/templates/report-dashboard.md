@@ -4,7 +4,8 @@ The dashboard shown in the chat for a report. How to pull, fill and save it: [..
 
 ## Fill rules
 
-- First, the rules for every HTML template: [CONTEXT.md](CONTEXT.md) ("HTML templates").
+The `crm` tool fills this template (`report`) and returns the finished HTML. Claude never fills or changes it. These rules say what the tool puts in each place; `{{name}}` is a value, `{{#name}}…{{/name}}` repeats or shows a block, and `{{^name}}…{{/name}}` shows a block when the value is empty.
+
 - Title: `<Page> · <year or period> · <status filter>`, then every other filter, all in chip order, e.g. `Provisional Tax · 1st Provisional 2027 · Submitted · <Office> · <Practitioner>`. The status filter is the status or statuses (joined with "or"), the KPI option, or `Complete` / `Not complete`. Names, never slots.
 - **Negative status** (e.g. "not submitted"): the matches are the in-scope clients **without** it. Tile 1 reads "Not at <status>" and tile 4 "At <status>".
 - **No status filter** (only a note-word or profile filter): leave out tiles 1 and 4. The scope line reads `<matches> of <in scope> clients match`.
@@ -33,35 +34,54 @@ The dashboard shown in the chat for a report. How to pull, fill and save it: [..
 <div class="rep">
 <div class="head">
 <div><div class="eyebrow">Report · live view</div><h1>{{title}}</h1></div>
-<div class="filters"><!-- One span per filter chip, see the fill rules. --><span>{{fixed chip}}</span><!-- repeat: one span class="f" per filter --><span class="f">{{filter chip}}</span></div>
+<div class="filters">{{#fixed}}<span>{{.}}</span>{{/fixed}}{{#chips}}<span class="f">{{.}}</span>{{/chips}}</div>
 </div>
 <div class="scope">
-<div class="sv"><b>{{matches}}</b> of <b>{{in scope}}</b> clients in scope <span class="pct">{{percent}}%</span></div>
+<div class="sv"><b>{{matches}}</b> of <b>{{in_scope}}</b> {{scope_words}} <span class="pct">{{percent}}%</span></div>
 <div class="track big"><span class="fill" style="width:{{percent}}%"></span></div>
-<div class="sl">In scope: {{what in scope means for this report}}. The other {{in scope minus matches}} aren't {{filter}}.</div>
+<div class="sl">{{scope_line}}</div>
 </div>
+{{#tiles}}
 <div class="tiles">
-<div class="tile"><div class="v">{{matches}}<span class="of"> / {{in scope}}</span></div><div class="l">{{filter}} · {{percent}}% of in scope</div></div>
-<div class="tile good"><div class="v">{{complete count}}<span class="of"> / {{matches}}</span></div><div class="l">Set As Complete · {{percent}}%</div></div>
-<div class="tile warn"><div class="v">{{open count}}<span class="of"> / {{matches}}</span></div><div class="l">Still open · {{percent}}%</div></div>
-<div class="tile"><div class="v">{{not matching count}}<span class="of"> / {{in scope}}</span></div><div class="l">Not at {{filter}} · {{percent}}% of in scope</div></div>
+{{#has_status}}<div class="tile"><div class="v">{{matches}}<span class="of"> / {{in_scope}}</span></div><div class="l">{{filter}} · {{percent}}% of in scope</div></div>{{/has_status}}
+<div class="tile good"><div class="v">{{complete}}<span class="of"> / {{matches}}</span></div><div class="l">Set As Complete · {{complete_percent}}%</div></div>
+<div class="tile warn"><div class="v">{{open}}<span class="of"> / {{matches}}</span></div><div class="l">Still open · {{open_percent}}%</div></div>
+{{#has_status}}<div class="tile"><div class="v">{{others}}<span class="of"> / {{in_scope}}</span></div><div class="l">{{others_label}} · {{others_percent}}% of in scope</div></div>{{/has_status}}
 </div>
+{{/tiles}}
 <div class="breakdowns">
-<div class="brk"><h3>By practitioner · matches / their in-scope clients</h3><!-- One .bar per practitioner, largest first. width = matches / group in scope. --><div class="bar"><span class="bl">{{practitioner name}}</span><span class="track"><span class="fill" style="width:{{width}}%"></span></span><span class="bv">{{matches}} / {{group in scope}} · {{percent}}%</span></div></div>
-<div class="brk"><h3>By office · matches / in scope</h3><!-- One .bar per office, largest first. --><div class="bar"><span class="bl">{{office name}}</span><span class="track"><span class="fill" style="width:{{width}}%"></span></span><span class="bv">{{matches}} / {{group in scope}} · {{percent}}%</span></div></div>
-<div class="brk"><h3>By client type · matches / in scope</h3><!-- One .bar per client type, largest first, top 5 only. --><div class="bar"><span class="bl">{{client type}}</span><span class="track"><span class="fill" style="width:{{width}}%"></span></span><span class="bv">{{matches}} / {{group in scope}} · {{percent}}%</span></div></div>
+{{#breakdowns}}
+<div class="brk"><h3>{{heading}}</h3>{{#bars}}<div class="bar"><span class="bl">{{label}}</span><span class="track"><span class="fill" style="width:{{width}}%"></span></span><span class="bv">{{count}}</span></div>{{/bars}}</div>
+{{/breakdowns}}
 </div>
+{{#status_mode}}
 <div class="hint">Tap a bar or tile to filter the table · tap a column heading to sort</div>
 <div class="fbar" hidden><span class="fl"></span><button type="button">Clear filters</button></div>
 <div class="tbl"><table>
 <thead><tr><th>Client</th><th>Client type</th><th>Practitioner</th><th>Office</th><th>Ticked</th><th>Last set by</th><th>Latest note</th><th>Complete</th></tr></thead>
 <tbody>
-<!-- One <tr> per matching client, sorted by name. -->
-<tr><td class="nm">{{client name}}</td><td>{{client type}}</td><td>{{practitioner name}}</td><td>{{office name}}</td><td><ul class="chips"><!-- One <li> per ticked Status option; <li class="kpi"> per ticked KPI option. --><li>{{status}}</li></ul></td><td class="when">{{user}} · {{mm/dd hh:mm}}</td><td class="note">{{latest note text, or –}}<span class="by">{{note user}} · {{mm/dd}}</span></td><td class="c">{{<span class="ok">✓</span>|<span class="open">Open</span>}}</td></tr>
+{{#rows}}
+<tr><td class="nm">{{client}}</td><td>{{client_type}}</td><td>{{practitioner}}</td><td>{{office}}</td><td><ul class="chips">{{#chips}}<li{{#kpi}} class="kpi"{{/kpi}}>{{text}}</li>{{/chips}}</ul></td><td class="when">{{last_set}}</td><td class="note">{{note}}{{#note_by}}<span class="by">{{note_by}}</span>{{/note_by}}</td><td class="c">{{#complete}}<span class="ok">✓</span>{{/complete}}{{^complete}}<span class="open">Open</span>{{/complete}}</td></tr>
+{{/rows}}
+{{^rows}}<tr><td colspan="7">No clients match</td></tr>{{/rows}}
 </tbody>
 </table></div>
-<div class="foot"><span>Not saved · say "save this report" to keep a copy in outputs/reports</span><span>Pulled {{yyyy-mm-dd hh:mm}} for {{user name}}</span></div>
+{{/status_mode}}
+{{^status_mode}}
+<div class="tbl"><table>
+<thead><tr><th>Client</th><th>Client type</th><th>Practitioner</th><th>Office</th><th>Provisional</th><th>Sign-up</th></tr></thead>
+<tbody>
+{{#rows}}
+<tr><td class="nm">{{client}}</td><td>{{client_type}}</td><td>{{practitioner}}</td><td>{{office}}</td><td>{{provisional}}</td><td>{{sign_up}}</td></tr>
+{{/rows}}
+{{^rows}}<tr><td colspan="6">No clients match</td></tr>{{/rows}}
+</tbody>
+</table></div>
+{{/status_mode}}
+{{#copies}}<div class="foot"><span>Duplicate copies to merge: {{copies}}</span></div>{{/copies}}
+<div class="foot"><span>{{saved_line}}</span><span>Pulled {{pulled}} for {{user}}</span></div>
 </div>
+{{#status_mode}}
 <script>
 (function(){
 var rep=document.querySelector('.rep'); if(!rep) return;
@@ -122,4 +142,5 @@ rows.forEach(function(r){tb.appendChild(r);});
 });
 })();
 </script>
+{{/status_mode}}
 ```

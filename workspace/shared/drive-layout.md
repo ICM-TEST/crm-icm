@@ -106,12 +106,12 @@ Every folder holds one file named exactly `CONTEXT.md`. It says what the folder 
 
 ## Finding things
 
-Find files and lines with a local text search over the folder, for example `grep -rl` for the files that hold a line, `grep -rn` for the lines. Search the narrowest folder that can hold the answer: a client's folder, or one page folder across `clients/`. Never open every client's files to answer a question; read only the files a search returns.
+The tool finds clients and reads their files: `find-client`, `show`, `card`, `report` and `activity` ([tool.md](tool.md)). Never search, open or list client files yourself to answer a question.
 
 ## Conflict copies
 
 Google Drive for desktop can create a duplicate when two Macs change the same file before it syncs: the same name plus a suffix, for example `<Client Name> – Profile (1).md`, or a name containing "conflict". The file without the suffix is the original.
-- **Reading** is fine. Reports include the client; their foot adds `<n> client(s) have a duplicate file: <names>.`
+- **Reading** is fine. Reports include the client; their foot says `Duplicate copies to merge: <names>`.
 - **Before changing** a client with a copy, the tool refuses the change until the copy is merged. Merge it with `plan` and `apply`, `"change": "merge"`, then carry on with the request ([tool.md](tool.md)):
   - **A log** (`"file": "log"`): every line of both is kept. Nothing to ask.
   - **A profile** (`"file": "profile"`) **or an entry** (`"file": "entry"` with the page and period): the read-back lists each field or tick that differs, with who saved each copy and when. Ask the person each question, then plan again with `pick`, for example `{"Office": "Harbour office"}` or `{"Invoiced": "ticked"}`. An entry keeps every timeline line of both copies.

@@ -14,6 +14,7 @@ from merge import MERGE_FIELDS, prepare_merge
 from notes import FIX_FIELDS, prepare_fix_note
 from probe import parse_probe_request, run_probe
 from profile import NEW_CLIENT_FIELDS, PROFILE_FIELDS, prepare_new_client, prepare_profile, slot_name
+from reports import REPORT_FIELDS, card, client_activity, report
 from request import check_keys, read_json, text_field
 from rules import PAGES, Refused, check_name, check_period, find_page, shown
 from ticks import ENTRY_FIELDS, prepare_entry, ticked_now
@@ -77,9 +78,9 @@ def show(body: dict) -> tuple[int, str]:
         version = entry.version()
         if version:
             lines.append(f"Last saved {version[0]} by {version[1]}.")
-        tail = notes_tail(entry, 5)
+        tail = notes_tail(entry, len(entry.lines))
         if tail:
-            lines += ["Latest notes:"] + tail
+            lines += ["Notes:"] + tail
         copies = duplicates(entry.path)
         if copies:
             lines.append(f"Duplicate copies to merge: {', '.join(copies)}")
@@ -185,6 +186,20 @@ def version(body: dict) -> tuple[int, str]:
     return OK, f"Version {number}, deployed {when}. All {len(rows)} system files match their fingerprints."
 
 
+def show_card(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    return OK, card(body, root, read_names(root), now_sast())
+
+
+def show_report(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    return OK, report(body, root, read_names(root), now_sast())
+
+
+def show_activity(body: dict) -> tuple[int, str]:
+    return OK, client_activity(body, data_root(text_field(body, "data")))
+
+
 def probe(body: dict) -> tuple[int, str]:
     passed, report = run_probe(parse_probe_request(body))
     return (OK if passed else CHANGED), report
@@ -193,6 +208,9 @@ def probe(body: dict) -> tuple[int, str]:
 COMMANDS = {
     "find-client": (find_client, {"data", "name"}, {"data", "name"}),
     "show": (show, {"data", "client", "page", "period"}, {"data", "client"}),
+    "card": (show_card, {"data", "user", "client"}, {"data", "user", "client"}),
+    "report": (show_report, REPORT_FIELDS, {"data", "user", "type"}),
+    "activity": (show_activity, {"data", "client"}, {"data", "client"}),
     "plan": (plan, ALL_CHANGE_FIELDS, CHANGE_FIELDS),
     "apply": (apply, ALL_CHANGE_FIELDS, CHANGE_FIELDS | {"base"}),
     "setup": (setup, {"data", "user", "staff", "practitioners", "offices", "confirm"}, {"data", "user", "staff"}),
