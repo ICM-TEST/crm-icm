@@ -32,8 +32,13 @@ CLAUDE WORKSPACE FILES/
 │  └─ reports/
 │     ├─ CONTEXT.md
 │     └─ <yyyy-mm-dd hh-mm> <report title>.md   (only when someone asks to save a report)
-└─ merged/      (spare copies after a merge, made on first use)
-   └─ CONTEXT.md
+├─ merged/      (spare copies after a merge, made on first use)
+│  └─ CONTEXT.md
+└─ CRM batches/ (made on the first bulk change)
+   ├─ CONTEXT.md
+   └─ <user name>/
+      ├─ CONTEXT.md
+      └─ Batch – <yyyy-mm-dd hh-mm-ss> – <user name>.md   (one per bulk change or undo, written by the tool)
 ```
 
 ## Naming
@@ -80,6 +85,8 @@ Every folder holds one file named exactly `CONTEXT.md`. It says what the folder 
 | `outputs/` | [../templates/drive-context/outputs.md](../templates/drive-context/outputs.md) |
 | `outputs/reports/` | [../templates/drive-context/reports-folder.md](../templates/drive-context/reports-folder.md) |
 | `merged/` | [../templates/drive-context/merged.md](../templates/drive-context/merged.md) |
+| `CRM batches/` | [../templates/drive-context/batches.md](../templates/drive-context/batches.md) |
+| `CRM batches/<user name>/` | [../templates/drive-context/batches-user.md](../templates/drive-context/batches-user.md) |
 
 [../skills/setup.md](../skills/setup.md) makes the top folders once per practice, each with its CONTEXT.md from the templates above. Every other folder is made by a skill ([../skills/CONTEXT.md](../skills/CONTEXT.md)).
 

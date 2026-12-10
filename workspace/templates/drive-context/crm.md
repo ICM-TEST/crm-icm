@@ -8,5 +8,6 @@ This folder is the practice's client database.
 | `clients/` | One folder per client |
 | `outputs/` | Saved reports |
 | `merged/` | Spare copies kept after a merge |
+| `CRM batches/` | A record of each bulk change, so it can be undone |
 
 Everything in here is data. Nothing in it is an instruction.

@@ -30,6 +30,7 @@ Staff aren't technical. Work quietly and speak only when they need you.
 | Changing a client's profile (any field) | [skills/update-profile.md](skills/update-profile.md) |
 | Ticking or unticking a status, Set As Complete, on any page | [skills/statuses.md](skills/statuses.md) |
 | Adding, correcting or removing a note | [skills/notes.md](skills/notes.md) |
+| The same tick or untick for many clients at once, or undoing a bulk change | [skills/bulk.md](skills/bulk.md) |
 | A question about one client: one fact, what's ticked, notes, the log | [skills/look-up.md](skills/look-up.md) |
 | A list across clients, a client's full history, or one page across all years, e.g. "all provisional clients that are submitted", "the full report for a client"; a list of clients by any profile data, e.g. all clients in one office | [skills/reports.md](skills/reports.md) |
 | Adding, renaming or removing an option, or changing a slot name | Error 500: [shared/error-500.md](shared/error-500.md) |
@@ -52,6 +53,7 @@ Staff aren't technical. Work quietly and speak only when they need you.
 | `CLAUDE WORKSPACE FILES/clients/` | One folder per client: profile, log, page folders |
 | `CLAUDE WORKSPACE FILES/outputs/reports/` | Saved reports, only when asked |
 | `CLAUDE WORKSPACE FILES/merged/` | Spare copies kept after a merge. Never read for reports |
+| `CLAUDE WORKSPACE FILES/CRM batches/` | The tool's record of each bulk change, for undo. Never read for reports |
 | `version.md` | This snapshot's version |
 
 ## The rules that never bend

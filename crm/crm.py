@@ -4,6 +4,7 @@ import re
 import sys
 from pathlib import Path
 
+from bulk import BULK_FIELDS, UNDO_FIELDS, prepare_bulk, prepare_undo
 from clock import now_sast
 from drafts import Draft
 from files import (client_folder, client_names, data_root, duplicates, entry_path, notes_tail, periods, read_entry,
@@ -108,6 +109,8 @@ CHANGES = {
     "profile": (prepare_profile, PROFILE_FIELDS, {"client", "fields"}),
     "new-client": (prepare_new_client, NEW_CLIENT_FIELDS, {"client", "fields"}),
     "merge": (prepare_merge, MERGE_FIELDS, {"client", "file"}),
+    "bulk": (prepare_bulk, BULK_FIELDS, {"page", "period"}),
+    "undo": (prepare_undo, UNDO_FIELDS, set()),
 }
 CHANGE_FIELDS = {"data", "user", "change"}
 ALL_CHANGE_FIELDS = CHANGE_FIELDS | {"base"} | set().union(*(allowed for _, allowed, _ in CHANGES.values()))

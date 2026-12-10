@@ -34,3 +34,11 @@ def year_context(client: str, page: Page, period: str, entry_file: str) -> str:
 
 def merged_context() -> str:
     return template("merged.md")
+
+
+def batches_context() -> str:
+    return template("batches.md")
+
+
+def user_batches_context(user: str) -> str:
+    return template("batches-user.md").replace("<user name>", user)

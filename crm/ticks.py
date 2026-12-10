@@ -119,7 +119,8 @@ def remove_line(lines: list[str], heading: str, line: str) -> None:
             return
 
 
-def apply_plan(entry: Entry, request: Request, plan: Plan, names: dict[str, str], user: str, now: datetime) -> str:
+def apply_plan(entry: Entry, request: Request, plan: Plan, names: dict[str, str], user: str, now: datetime,
+               tag: str) -> str:
     page = request.page
     lines = (entry.text if entry.text is not None else new_entry_text(request.client, page, request.period)).splitlines()
     when = stamp(now)
@@ -148,7 +149,7 @@ def apply_plan(entry: Entry, request: Request, plan: Plan, names: dict[str, str]
             f"Unticked Set As Complete (set by {plan.unset_complete.user}, {plan.unset_complete.when})"))
     if plan.note:
         timeline.append(f"Note: {plan.note}")
-    add_timeline(lines, [f"- {when} — {user} — {item}" for item in timeline])
+    add_timeline(lines, [f"- {when} — {user} — {item}{tag}" for item in timeline])
     return finish(lines, now, user)
 
 
@@ -176,6 +177,26 @@ def summary(entry: Entry, request: Request, names: dict[str, str]) -> str:
     if not current:
         return f"Saved. {request.client}{SEP}{where} has nothing ticked now.{noted}"
     return f"Saved. {request.client}{SEP}{where} now has {join_and([shown(t.option, names) for t in current])}.{noted}"
+
+
+def insert_tick(lines: list[str], heading: str, line: str) -> None:
+    span = section(lines, heading)
+    if span is None:
+        raise Refused(f"This entry has no {heading.removeprefix('## ')}.")
+    hits = [i for i in range(span[0] + 1, span[1]) if TICK_LINE.fullmatch(lines[i].strip())]
+    lines.insert(hits[-1] + 1 if hits else span[0] + 2, line)
+
+
+def replace_complete(lines: list[str], line: str) -> None:
+    for i, current in enumerate(lines):
+        if current.strip().startswith("- Set As Complete:"):
+            lines[i] = line
+            return
+
+
+def drop(lines: list[str], line: str) -> None:
+    if line in lines:
+        lines.remove(line)
 
 
 def entry_request(body: dict, root: Path, names: dict[str, str], user: str) -> tuple[Path, Request]:
@@ -208,7 +229,7 @@ def prepare_entry(body: dict, root: Path, names: dict[str, str], user: str) -> D
     plan = make_plan(entry, request, names)
 
     def write(now: datetime) -> str | None:
-        new_text = apply_plan(entry, request, plan, names, user, now)
+        new_text = apply_plan(entry, request, plan, names, user, now, "")
         make_folder(root, folder / request.page.name, page_context(folder.name, request.page))
         make_folder(root, path.parent, year_context(folder.name, request.page, request.period, path.name))
         if not save(root, path, new_text, entry.base):

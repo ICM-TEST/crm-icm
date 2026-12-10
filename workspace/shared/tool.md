@@ -38,6 +38,8 @@ END
 | `profile` | Changing profile fields | `client`, `fields` |
 | `new-client` | Adding a client | `client`, `fields` |
 | `merge` | Merging a duplicate copy | `client`, `file` (`log`, `profile` or `entry`, with `page` and `period`), optional `pick` |
+| `bulk` | The same ticks for many clients: [../skills/bulk.md](../skills/bulk.md) | `page`, `period`, any of `tick`, `untick`, `complete`, and `clients` or `where`, optional `ticked`, `not_ticked` |
+| `undo` | Undoing a bulk change | optional `batch` |
 
 - `tick` and `untick` are lists of statuses as the person said them, for example `["Docs Received", "Prep In Progress for me"]`. `complete` is `true` to Set As Complete, `false` to untick it.
 - `period` is a year such as `2026`, or `1st Provisional 2027` on Provisional Tax.

@@ -5,12 +5,12 @@ from pathlib import Path
 
 from contexts import merged_context
 from drafts import Draft, combined
-from files import (SEP, TICK_LINE, TIMELINE_LINE, Entry, client_folder, duplicates, entry_path, inside, make_folder,
+from files import (SEP, TIMELINE_LINE, Entry, client_folder, duplicates, entry_path, inside, make_folder,
                    read_entry, save, section, stamp)
 from profile import FIELDS, append_log, find_field, profile_path, read_values, set_value, shown_value
 from request import map_field, text_field
 from rules import COMPLETE, Refused, check_period, find_page, fold, join_or, resolve_option, shown
-from ticks import add_timeline, box_of, finish, ticked_now
+from ticks import add_timeline, box_of, drop, finish, insert_tick, replace_complete, ticked_now
 
 MERGE_FIELDS = {"client", "file", "page", "period", "pick"}
 LOG_ROW = re.compile(r"\| \d{4}-\d{2}-\d{2} \d{2}:\d{2} \|.*\|")
@@ -193,26 +193,6 @@ def merge_entry(root: Path, folder: Path, page, period: str, user: str, names: d
         return f"Saved. The two copies of {folder.name}'s {what} are merged."
 
     return Draft("\n".join(readback), base, bool(open_options), write, "entry", original.version(), True)
-
-
-def insert_tick(lines: list[str], heading: str, line: str) -> None:
-    span = section(lines, heading)
-    if span is None:
-        raise Refused(f"This entry has no {heading.removeprefix('## ')}.")
-    hits = [i for i in range(span[0] + 1, span[1]) if TICK_LINE.fullmatch(lines[i].strip())]
-    lines.insert(hits[-1] + 1 if hits else span[0] + 2, line)
-
-
-def replace_complete(lines: list[str], line: str) -> None:
-    for i, current in enumerate(lines):
-        if current.strip().startswith("- Set As Complete:"):
-            lines[i] = line
-            return
-
-
-def drop(lines: list[str], line: str) -> None:
-    if line in lines:
-        lines.remove(line)
 
 
 def union_notes(lines: list[str], other: list[str]) -> None:
