@@ -50,15 +50,15 @@ The usual order of each page's main steps. Side statuses sit outside the path. *
 
 Options, and the profile's practitioner and office, use slots (`Staff 1`, `Practitioner 1`, `Office 1`). The real names are in `lists/names.md` in the data folder ([drive-layout.md](drive-layout.md)).
 
-- **Reading:** a person may say a status or practitioner with a real name, for example "Prep In Progress <Name>". Look the name up in `names.md`, and use that slot.
-- **Storing:** write the slot plus the name in brackets, for example `Prep In Progress – Staff 2 (<Name>)`, `Practitioner 1 (<Name>)`. The bracketed name is read from `names.md` at the time of writing. If the slot's name is blank, write the slot alone. This way an entry still reads correctly if `names.md` changes later. The system holds only the slot.
+- **Reading:** a person may say a status or practitioner with a real name, for example "Prep In Progress <Name>". Pass it to the tool as said: it finds the slot.
+- **Storing:** the tool writes the slot plus the name in brackets, for example `Prep In Progress – Staff 2 (<Name>)`, `Practitioner 1 (<Name>)`. The bracketed name is read from `names.md` at the time of writing. If the slot's name is blank, it writes the slot alone. This way an entry still reads correctly if `names.md` changes later. The system holds only the slot.
 - **Showing:** show the bracketed name in place of the slot. Never show a slot to a person when a name exists.
-- **"For me", or a staff first name:** "me" or "for me" means the Staff slot whose name in `names.md` matches the user name in the Project instruction. A first name such as "Prep In Progress <first name>" means the slot whose name matches. No match, or more than one: ask which staff member is meant, offering the names from `names.md`.
+- **"For me", or a staff first name:** "me" or "for me" means the Staff slot whose name matches the user name. A first name such as "Prep In Progress <first name>" means the slot whose name matches. The tool works this out; if it answers that it could mean several, ask which staff member is meant.
 - Never edit `names.md`. A request to change a name, or to add a slot, is Error 500.
 
 ## Stamping
 
-Every date and time stamp (ticks, notes, log lines, card foot) is the current date and time in South African time (SAST), at the moment of writing, in the form `yyyy-mm-dd hh:mm`. If you can't tell the current time, ask the person once in the chat and use their answer. A file's Version line is the same stamp with seconds ([drive-layout.md](drive-layout.md), "Versions and the save check").
+Every date and time stamp (ticks, notes, log lines, card and report foot) is the current date and time in South African time (SAST), at the moment of saving, in the form `yyyy-mm-dd hh:mm`. The tool takes it from the Mac's clock. A file's Version line is the same stamp with seconds ([drive-layout.md](drive-layout.md), "Versions and the save check").
 
 Each ticked status records who set it (user name) and the date and time, as `<status> — set by <user>, <yyyy-mm-dd hh:mm>`, with `<status>` stored as above. Unticking removes the line. A status ticked again gets a new stamp. No other dates, amounts or SARS references are kept on a page.
 

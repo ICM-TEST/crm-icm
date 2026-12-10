@@ -1,6 +1,6 @@
 # templates/
 
-Each template is the markdown body of a data file. How a template becomes a file: copy its body into a new `.md` file with the exact name given in [../shared/drive-layout.md](../shared/drive-layout.md) (the title plus `.md`), filling every `<placeholder>` from what the person confirmed. Remove any line left as an unfilled placeholder only where the template says it is optional. Never save a template itself to the Drive.
+Each template is the shape of a data file the `crm` tool writes, or of the HTML it returns. They are here so you know what a file holds. Never write a file from a template yourself: the tool makes every file, with the exact name given in [../shared/drive-layout.md](../shared/drive-layout.md).
 
 | File | Becomes |
 |---|---|
@@ -11,10 +11,10 @@ Each template is the markdown body of a data file. How a template becomes a file
 | [report-dashboard.md](report-dashboard.md) | Not a file: the HTML dashboard for a status report or client list |
 | [client-history.md](client-history.md) | Not a file: the HTML report of one client's full history |
 | [page-years.md](page-years.md) | Not a file: the HTML report of one page across all years |
-
-The three reports are shown in the chat; only a markdown copy is ever saved, and only when asked ([../skills/reports.md](../skills/reports.md), "Saving").
 | [names.md](names.md) | `lists/names.md`, made at setup. Claude never edits it |
 | [drive-context/](drive-context/) | The `CONTEXT.md` of each Drive folder, one template per level (listed in [../shared/drive-layout.md](../shared/drive-layout.md)) |
+
+The three reports are shown in the chat; only a markdown copy is ever saved, and only when asked ([../skills/reports.md](../skills/reports.md), "Saving").
 
 ## HTML templates
 

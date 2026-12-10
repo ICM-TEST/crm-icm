@@ -48,7 +48,7 @@ CLAUDE WORKSPACE FILES/
 - `<year>` is the four-digit tax year, for example `2027`.
 - `<period>` is `<nth> Provisional <year>`, for example `1st Provisional 2027`, `2nd Provisional 2027`. A provisional period has no parent year folder.
 - Page folder names are exactly: `Income Tax`, `Provisional Tax`, `Admin Penalty`, `FICA`, `Tax Clearance`.
-- `<Client Name>` is the profile Name, written the same everywhere. Search for an existing client before creating one.
+- `<Client Name>` is the profile Name, written the same everywhere. `find-client` comes before creating one.
 
 ## Versions and the save check
 
@@ -56,17 +56,9 @@ Every client data file, and `lists/names.md`, has a **Version line** straight un
 
 `Version: <yyyy-mm-dd hh:mm:ss> — <user name>`
 
-It says when the file was last saved, to the second, in SAST, and by whom. Every save sets it to the moment of saving and the user name from the Project instruction, even when one character changed. `CONTEXT.md` files and saved reports have none: they are never changed once made. In a log, the Version line is not a log line.
+It says when the file was last saved, to the second, in SAST, and by whom. The tool sets it on every save. `CONTEXT.md` files and saved reports have none: they are never changed once made. In a log, the Version line is not a log line.
 
-**The save check**, before every save to a file that already exists:
-1. When you first read the file for the request, keep its Version line and its whole text.
-2. After the person's yes, read the file again, and look again for a duplicate copy of it.
-3. **Unchanged** (same Version line, same text): save at once, with a new Version line.
-4. **Changed** (a newer Version line, or any other difference, even a hand edit on the Drive): save nothing. Say in plain words who changed it and when, from its Version line, and what changed, for example "Pieter changed Johan's Income Tax 2026 at 10:42:31 while we were working: he ticked Invoiced." Then read back your change again on top of the file as it is now, wait for a new yes, and run the check again.
-5. **A duplicate copy appeared:** merge it first ("Conflict copies"), then go on from step 4.
-6. **No Version line** (for example a file from the data load): compare the text only, and add the line when you save.
-
-**New files and deletes.** Just before creating a file, check it still doesn't exist. If someone created it meanwhile, it counts as changed (step 4): work on top of their file. A delete runs the same check and goes ahead only if the file is unchanged.
+**The save check.** The tool runs it on every save, so you never do it by hand. `plan` reads the file and returns a `Base:` fingerprint of it. `apply` reads it again and saves only if it is exactly the same, even to one character, and only if no duplicate copy has appeared. Otherwise nothing is saved and the tool answers with who changed it and when, and the read-back on top of the file as it is now ([tool.md](tool.md), "What comes back"). A new file is saved only if it still doesn't exist.
 
 The check catches every save that reached this Mac before yours. Two saves in the same few seconds of sync can still both land; Google Drive then keeps both, and they are merged as "Conflict copies" says.
 
