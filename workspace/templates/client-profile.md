@@ -1,4 +1,5 @@
 # <Client Name> – Profile
+Version: <yyyy-mm-dd hh:mm:ss> — <user name>
 
 Fields and allowed values: [client-fields.md](../shared/client-fields.md). Sensitive fields are marked.
 

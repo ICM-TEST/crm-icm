@@ -1,0 +1,40 @@
+# The crm tool
+
+The tool that reads and writes the CRM. It sits in the `CRM System` folder next to these rules, at `crm/crm.py`. Skills say which command to run. Where a skill uses a command, the tool does the reading, the checks and the saving: never edit those files yourself.
+
+## How to run it
+
+Every command is one Bash call, with the request as JSON between the two `END` lines:
+
+```
+python3 -B "<CRM System folder>/crm/crm.py" <command> <<'END'
+{"data": "<CLAUDE WORKSPACE FILES folder>", "user": "<user name>", ...}
+END
+```
+
+- `<CRM System folder>` and `<CLAUDE WORKSPACE FILES folder>` are the full paths of the two linked folders. `<user name>` is the name in the Project instruction.
+- Put what the person typed into the JSON as it is. Never put it on the command line itself, and never change the `<<'END'` line.
+- Run only this tool, only these commands. Never write, change or install a script.
+
+## Commands
+
+| Command | Does | Fields |
+|---|---|---|
+| `find-client` | Matches a typed name to a client | `data`, `name` |
+| `show` | A client's summary, or one entry | `data`, `client`, optional `page`, `period` |
+| `plan` | Checks a status change and returns the read-back and a `Base:` line. Saves nothing | `data`, `user`, `client`, `page`, `period`, `tick`, `untick`, `complete` |
+| `apply` | Saves the change in `plan`, only if the entry is unchanged | the same fields as `plan`, plus `base` |
+| `version` | This system's version, and whether every file matches | none: send `{}` |
+
+`tick` and `untick` are lists of statuses as the person said them, for example `["Docs Received", "Prep In Progress for me"]`. `complete` is `true` to Set As Complete, `false` to untick it. `period` is a year such as `2026`, or `1st Provisional 2027` on Provisional Tax.
+
+## What comes back
+
+| Exit code | Means | What you do |
+|---|---|---|
+| 0 | Done | Use the output. After `plan`, show the read-back word for word, but never the `Base:` line |
+| 1 | The entry changed after the read-back. Nothing was saved | Say who changed it and when, from the output, show the new read-back, and wait for a new yes. Then `apply` with the new `Base:` |
+| 2 | Refused: the output says why (not an option, a duplicate copy, bad input) | Say it in plain words. Nothing was saved |
+| 3 | The system is updating, or a system file doesn't match | Say "The system is updating. Try again in a minute." and stop. If it keeps happening, contact the system provider |
+
+Any other failure: say it didn't work, show nothing technical, and stop.

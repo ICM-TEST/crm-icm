@@ -45,6 +45,26 @@ CLAUDE WORKSPACE FILES/
 - Page folder names are exactly: `Income Tax`, `Provisional Tax`, `Admin Penalty`, `FICA`, `Tax Clearance`.
 - `<Client Name>` is the profile Name, written the same everywhere. Search for an existing client before creating one.
 
+## Versions and the save check
+
+Every client data file, and `lists/names.md`, has a **Version line** straight under its title:
+
+`Version: <yyyy-mm-dd hh:mm:ss> — <user name>`
+
+It says when the file was last saved, to the second, in SAST, and by whom. Every save sets it to the moment of saving and the user name from the Project instruction, even when one character changed. `CONTEXT.md` files and saved reports have none: they are never changed once made. In a log, the Version line is not a log line.
+
+**The save check**, before every save to a file that already exists:
+1. When you first read the file for the request, keep its Version line and its whole text.
+2. After the person's yes, read the file again, and look again for a duplicate copy of it.
+3. **Unchanged** (same Version line, same text): save at once, with a new Version line.
+4. **Changed** (a newer Version line, or any other difference, even a hand edit on the Drive): save nothing. Say in plain words who changed it and when, from its Version line, and what changed, for example "Pieter changed Johan's Income Tax 2026 at 10:42:31 while we were working: he ticked Invoiced." Then read back your change again on top of the file as it is now, wait for a new yes, and run the check again.
+5. **A duplicate copy appeared:** merge it first ("Conflict copies"), then go on from step 4.
+6. **No Version line** (for example a file from the data load): compare the text only, and add the line when you save.
+
+**New files and deletes.** Just before creating a file, check it still doesn't exist. If someone created it meanwhile, it counts as changed (step 4): work on top of their file. A delete runs the same check and goes ahead only if the file is unchanged.
+
+The check catches every save that reached this Mac before yours. Two saves in the same few seconds of sync can still both land; Google Drive then keeps both, and they are merged as "Conflict copies" says.
+
 ## CONTEXT files
 
 Every folder holds one file named exactly `CONTEXT.md`. It says what the folder holds: what is here, what each file or subfolder is, how it is named. It holds no steps and no client data beyond the folder's own name. **A folder is created together with its CONTEXT.md, never without it.**
@@ -87,7 +107,7 @@ Google Drive for desktop can create a duplicate when two Macs change the same fi
 - **Reading** is fine. Reports include the client; their foot adds `<n> client(s) have a duplicate file: <names>.`
 - **Before changing** a client with a copy, merge it, then carry on with the request:
   - **A log:** keep every line of both, drop exact duplicates, sort oldest first, save as the original. Tell the person: "I merged two copies of <Client>'s log; nothing was lost."
-  - **A profile or entry:** lines in only one copy that are only added to (notes, log lines) are kept. For each field or tick that differs, show both in one read-back, for example "Office: <A> in one copy, <B> in the other. Which is right?", and wait for the answers. Save as the original and add the log line `Merged two copies of the <file>`. No answer: change nothing.
+  - **A profile or entry:** lines in only one copy that are only added to (log lines) are kept. For each field or tick that differs, show both in one read-back, each with who saved that copy and when, from its Version line, for example "Office: <A> in one copy, <B> in the other. Which is right?", and wait for the answers. Save as the original and add the log line `Merged two copies of the <file>`. No answer: change nothing.
   - Move the spare copy to `merged/` as `<yyyy-mm-dd hh-mm> <file name>`. Never delete either copy.
 
 `<file>` is the plain kind of file: "log", "profile" or "<page> <year or period> entry", never the file name.

@@ -10,11 +10,12 @@ REPO = Path(__file__).resolve().parent.parent.parent
 CRM = REPO / "crm" / "crm.py"
 sys.path.insert(0, str(CRM.parent))
 
-from crm import DATA_FOLDER_NAME, PROBE_FOLDER_NAME, PROBE_TEXT  # noqa: E402
+from files import DATA_FOLDER_NAME  # noqa: E402
+from probe import PROBE_FOLDER_NAME, PROBE_TEXT  # noqa: E402
 
 
 def run(request: str, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, str(CRM), *args], input=request, capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-B", str(CRM), *args], input=request, capture_output=True, text=True)
 
 
 class Probe(unittest.TestCase):
@@ -58,17 +59,18 @@ class Probe(unittest.TestCase):
         other.mkdir()
         result = run(self.request(data=str(other)), "probe")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("must end in the folder", result.stderr)
+        self.assertIn("must end in the folder", result.stdout)
         self.assertEqual(list(other.iterdir()), [])
 
     def test_refuses_a_relative_path(self) -> None:
         result = run(self.request(data=DATA_FOLDER_NAME), "probe")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("full path", result.stderr)
+        self.assertIn("full path", result.stdout)
 
     def test_refuses_bad_json_and_unknown_commands(self) -> None:
-        self.assertIn("not valid JSON", run("{data:", "probe").stderr)
+        self.assertIn("not valid JSON", run("{data:", "probe").stdout)
         self.assertEqual(run(self.request(), "tick").returncode, 2)
+        self.assertEqual(run(self.request(), "plan").returncode, 2)
         self.assertEqual(run(self.request()).returncode, 2)
 
 

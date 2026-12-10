@@ -1,4 +1,5 @@
 # <Client Name> – <Page> <year or period>
+Version: <yyyy-mm-dd hh:mm:ss> — <user name>
 
 - Client: <Client Name>
 - Page: <Page>

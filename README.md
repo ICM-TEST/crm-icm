@@ -1,32 +1,33 @@
 # crm-icm
 
-A client CRM for a South African tax practice, run entirely through Claude. This repo holds the **structure only**:
-rules, skills and templates. It holds **no client data** and names no practice or person. Every record lives in the
-practice's own Google Drive, synced to each staff Mac by Google Drive for desktop and opened by Claude Cowork as a
-local folder. No Google connectors are used.
+A client CRM for a South African tax practice, run entirely through Claude. This repo is the **system provider's private source**: the rules, the `crm` tool, the setup guides and the release tools. It holds **no client data** and names no practice or person. Practices never connect to it.
 
-One repo serves every practice. What differs per practice (its name, staff, practitioners, offices, clients) is a
-value on that practice's Drive or in its Project instruction, never in here.
+Each practice runs the system from two Google shared drives, synced to each staff Mac by Google Drive for desktop and linked to Claude Cowork as local folders. No Google connectors are used.
+
+| Shared drive | Owned by | Holds |
+|---|---|---|
+| `CRM System` | The system provider | A deployed release: `workspace/` (the rules), `crm/` (the tool), `deployed.md` (a fingerprint of every file). Read only for staff |
+| `CLAUDE WORKSPACE FILES` | The practice | All client data. Every save goes through the tool |
 
 ## What's in here
 
-| Folder | Who reads it | Holds |
-|---|---|---|
-| `workspace/` | Each staff member's Claude | The rules. Markdown only. The one repo folder linked to a Cowork project, read only. Starts at `workspace/CLAUDE.md` |
-| `setup/` | The system provider | How to set up a practice: questionnaire, onboarding, the Project instruction, loading clients from the old CRM |
-| `tools/` | The system provider | `release.py` (ship a version), `scan.py` (personal-data check), and the tests every release runs |
+| Folder | Holds |
+|---|---|
+| `workspace/` | The rules Claude reads. Markdown only. Starts at `workspace/CLAUDE.md` |
+| `crm/` | The tool Claude runs for every read and write it covers: `python3 -B crm/crm.py <command>`, the request as JSON on standard input |
+| `setup/` | How to set up a practice: questionnaire, onboarding, the Project instructions, loading clients from the old CRM |
+| `tools/` | `release.py` (scan, tests, version, tag, push), `deploy.py` (copy a release into a `CRM System` drive), `scan.py`, and the tests |
+
+## The fingerprint check
+
+`deploy.py` copies a tagged release into `CRM System` and writes `deployed.md`: the version, and a sha256 of every file. Before every command except `probe`, the tool checks every file against it. If one is missing or different (an update still syncing, or a hand edit), it refuses with "The system is updating. Try again in a minute." and saves nothing. A copy with no `deployed.md` runs only inside this repo.
 
 ## Setting up a new practice
 
-1. Answer [setup/questionnaire.md](setup/questionnaire.md) with the practice.
-2. Follow [setup/onboarding.md](setup/onboarding.md): one empty shared Drive folder, one Cowork project per staff
-   member with this repo and the folder connected, the Project instruction from
-   [setup/project-instructions.md](setup/project-instructions.md). Claude builds the CRM on the first run.
+1. Answer [setup/questionnaire.md](setup/questionnaire.md) with the practice, and have the licence agreement signed.
+2. Follow [setup/onboarding.md](setup/onboarding.md).
 3. Load their existing clients once: [setup/population-guide.md](setup/population-guide.md).
 
 ## Changing the live system
 
-Structure changes are made here and shipped with `python3 tools/release.py --note "what changed"` (scan, tests,
-version bump, tag, push). Each practice is told, and each staff member presses **Sync** on their Cowork project.
-Staff can change their records by chat; any change to the structure is answered with Error 500 and the system
-provider's contact line.
+Make the change here, release it with `python3 tools/release.py --note "what changed"`, then deploy it with `python3 tools/deploy.py --to "<path of CRM System>"`. Google Drive syncs it to every Mac. Staff change their records by chat; any change to the system is answered with Error 500 and the system provider's contact line.

@@ -52,7 +52,7 @@ Inactive clients keep their folder and history.
 
 A placeholder field. The system does not update it yet. Leave it blank unless a person gives a figure; do not calculate one.
 
-## Fixed lists (in the repo)
+## Fixed lists (in the system)
 
 | List | Values |
 |---|---|

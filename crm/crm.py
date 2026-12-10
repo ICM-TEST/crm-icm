@@ -1,166 +1,275 @@
 #!/usr/bin/env python3
+import hashlib
 import json
-import os
+import re
 import sys
-import time
-from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
-SAST = ZoneInfo("Africa/Johannesburg")
-DATA_FOLDER_NAME = "CLAUDE WORKSPACE FILES"
-PROBE_FOLDER_NAME = "CRM probe"
-PROBE_TEXT = "Smit / Jones $(echo hi) `id` \"quoted\" 'single' ../ Zoë & Co"
-MIN_PYTHON = (3, 10)
+from clock import now_sast
+from files import (Entry, client_folder, client_names, data_root, duplicates, entry_path, make_folder, notes_tail,
+                   page_context, periods, read_entry, read_names, read_profile, save, year_context)
+from first_run import build, parse_names, readback
+from probe import parse_probe_request, run_probe
+from rules import PAGES, Refused, check_name, check_period, find_page, resolve_option, shown
+from ticks import Request, apply_plan, make_plan, summary, ticked_now
+
+SYSTEM_ROOT = Path(__file__).resolve().parent.parent
+VERSION_FIELD = re.compile(r"^version: (\S+)$", re.M)
+MANIFEST_ROW = re.compile(r"\| `(?P<path>[^`]+)` \| (?P<sha>[0-9a-f]{64}) \|")
+UPDATING = "The system is updating. Try again in a minute."
+OK, CHANGED, REFUSED, NOT_READY = 0, 1, 2, 3
 
 
-class Refused(Exception):
+class NotReady(Exception):
     pass
 
 
-@dataclass(frozen=True)
-class ProbeRequest:
-    data: Path
-    text: str
+def check_deployment(root: Path) -> None:
+    manifest = root / "deployed.md"
+    if not manifest.is_file():
+        if (root / ".git").exists():
+            return
+        raise NotReady("This copy of the system has no deployed.md, so it can't be trusted. Contact your system provider.")
+    rows = MANIFEST_ROW.findall(manifest.read_text(encoding="utf-8"))
+    if not rows:
+        raise NotReady(UPDATING)
+    for relative, sha in rows:
+        path = root / relative
+        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+            raise NotReady(UPDATING)
 
 
-@dataclass(frozen=True)
-class Check:
-    name: str
-    ok: bool
-    detail: str
-
-
-def parse_probe_request(raw: str) -> ProbeRequest:
+def read_request(raw: str, allowed: set[str], required: set[str]) -> dict:
     try:
         body = json.loads(raw)
     except json.JSONDecodeError as e:
         raise Refused(f"The request is not valid JSON: {e.msg}, line {e.lineno}.") from None
     if not isinstance(body, dict):
         raise Refused("The request must be one JSON object.")
-    data, text = body.get("data"), body.get("text")
-    if not isinstance(data, str) or not data:
-        raise Refused('The request needs "data": the full path of the CLAUDE WORKSPACE FILES folder.')
-    if not isinstance(text, str):
-        raise Refused('The request needs "text": the probe text, exactly as given.')
-    path = Path(data)
-    if not path.is_absolute():
-        raise Refused(f"The data path must be a full path, not {data!r}.")
-    if path.name != DATA_FOLDER_NAME:
-        raise Refused(f"The data path must end in the folder {DATA_FOLDER_NAME!r}, not {path.name!r}.")
-    if not path.is_dir():
-        raise Refused(f"No folder at {data!r}.")
-    return ProbeRequest(data=path.resolve(), text=text)
+    unknown = sorted(set(body) - allowed)
+    if unknown:
+        raise Refused(f"Unknown field(s): {', '.join(unknown)}.")
+    missing = sorted(k for k in required if k not in body)
+    if missing:
+        raise Refused(f"Missing field(s): {', '.join(missing)}.")
+    return body
 
 
-def save_atomically(target: Path, text: str) -> None:
-    temp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
-    temp.write_text(text, encoding="utf-8")
-    os.replace(temp, target)
+def text_field(body: dict, key: str) -> str:
+    value = body.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise Refused(f'"{key}" must be text.')
+    return value
 
 
-def inside(root: Path, path: Path) -> bool:
-    return path.resolve().is_relative_to(root)
+def list_field(body: dict, key: str) -> tuple[str, ...]:
+    value = body.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+        raise Refused(f'"{key}" must be a list of statuses.')
+    return tuple(value)
 
 
-def check_python() -> Check:
-    version = ".".join(str(n) for n in sys.version_info[:3])
-    ok = sys.version_info[:2] >= MIN_PYTHON
-    return Check("Python", ok, f"{version} at {sys.executable}")
+def find_client(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    typed = " ".join(text_field(body, "name").split())[:80]
+    names = client_names(root)
+    exact = [n for n in names if n.casefold() == typed.casefold()]
+    if exact:
+        return OK, f"Found: {exact[0]}"
+    words = typed.casefold().split()
+    close = [n for n in names if all(any(w.startswith(t) for w in n.casefold().split()) for t in words)]
+    if len(close) == 1:
+        return OK, f"Closest match: {close[0]}. Check it's the right client."
+    if close:
+        return OK, "Several clients match:\n" + "\n".join(f"- {n}" for n in close[:20])
+    return OK, f'No client matches "{typed}".'
 
 
-def check_input(text: str) -> Check:
-    if text == PROBE_TEXT:
-        return Check("Typed text arrives unchanged", True, "quotes, slash, $( ), backticks and accents all intact")
-    return Check("Typed text arrives unchanged", False, f"expected {PROBE_TEXT!r}, got {text!r}")
+def slot_display(value: str, names: dict[str, str]) -> str:
+    match = re.fullmatch(r"(?P<slot>(?:Practitioner|Office) \d)(?: \((?P<name>.+)\))?", value)
+    if not match:
+        return value or "not set"
+    return match.group("name") or names.get(match.group("slot"), match.group("slot"))
 
 
-def check_write_replace_delete(data: Path, now: datetime) -> list[Check]:
-    folder = data / PROBE_FOLDER_NAME
-    target = folder / f"Probe – {now:%Y-%m-%d %H-%M-%S} – {os.getpid()}.md"
-    if not inside(data, target.parent):
-        return [Check("Write a file", False, f"{target} is outside the data folder")]
-    first = f"# Probe\nVersion: {now:%Y-%m-%d %H:%M:%S} — probe\n\nFirst save.\n"
-    second = first.replace("First save.", "Second save, replacing the first.")
-    checks: list[Check] = []
-    try:
-        folder.mkdir(exist_ok=True)
-        save_atomically(target, first)
-        checks.append(Check("Write a file", target.read_text(encoding="utf-8") == first, str(target.relative_to(data))))
-        save_atomically(target, second)
-        checks.append(Check("Replace it in one step", target.read_text(encoding="utf-8") == second, "temp file, then rename over"))
-    except OSError as e:
-        checks.append(Check("Write a file", False, f"{type(e).__name__}: {e}"))
-    finally:
-        try:
-            target.unlink(missing_ok=True)
-            if folder.exists() and not any(folder.iterdir()):
-                folder.rmdir()
-            checks.append(Check("Delete it again", not target.exists(), "probe file and folder removed"))
-        except OSError as e:
-            checks.append(Check("Delete it again", False, f"{type(e).__name__}: {e}"))
-    return checks
+def show(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    folder = client_folder(root, text_field(body, "client"))
+    names = read_names(root)
+    if "page" in body:
+        page = find_page(text_field(body, "page"))
+        period = check_period(page, text_field(body, "period"))
+        entry = read_entry(root, entry_path(folder, page, period))
+        title = f"{folder.name} · {period if page.per_period else f'{page.name} {period}'}"
+        if entry.text is None:
+            return OK, f"{title}\nNothing recorded yet."
+        lines = [title]
+        current = ticked_now(entry, page)
+        lines += [f"- {shown(t.option, names)}, set by {t.user}, {t.when}" for t in current] or ["Nothing ticked."]
+        version = entry.version()
+        if version:
+            lines.append(f"Last saved {version[0]} by {version[1]}.")
+        tail = notes_tail(entry, 5)
+        if tail:
+            lines += ["Latest notes:"] + tail
+        copies = duplicates(entry.path)
+        if copies:
+            lines.append(f"Duplicate copies to merge: {', '.join(copies)}")
+        return OK, "\n".join(lines)
+    profile = read_profile(folder)
+    lines = [folder.name, " · ".join([
+        f"Status: {profile.get('Status', 'not set')}",
+        f"Practitioner: {slot_display(profile.get('Assigned tax practitioner', ''), names)}",
+        f"Office: {slot_display(profile.get('Office', ''), names)}",
+        f"Provisional tax: {profile.get('Provisional tax', 'not set')}",
+    ])]
+    for page in PAGES:
+        found = periods(folder, page)
+        if not found:
+            lines.append(f"{page.name}: nothing yet")
+            continue
+        latest = read_entry(root, entry_path(folder, page, found[-1]))
+        current = ticked_now(latest, page)
+        ticked = ", ".join(shown(t.option, names) for t in current) or "nothing ticked"
+        lines.append(f"{page.name}: {', '.join(found)}. Latest, {found[-1]}: {ticked}.")
+    return OK, "\n".join(lines)
 
 
-def check_read_speed(data: Path) -> Check:
-    start = time.monotonic()
-    count, size = 0, 0
-    for path in data.rglob("*.md"):
-        size += len(path.read_bytes())
-        count += 1
-    seconds = time.monotonic() - start
-    return Check("Read every .md file", True, f"{count} files, {size // 1024} KB, {seconds:.2f} s")
+def tick_request(body: dict, root: Path, names: dict[str, str], user: str):
+    folder = client_folder(root, text_field(body, "client"))
+    page = find_page(text_field(body, "page"))
+    period = check_period(page, text_field(body, "period"))
+    complete = body.get("complete")
+    if complete is not None and not isinstance(complete, bool):
+        raise Refused('"complete" must be true, false or left out.')
+    tick = tuple(resolve_option(s, page, names, user) for s in list_field(body, "tick"))
+    untick = tuple(resolve_option(s, page, names, user) for s in list_field(body, "untick"))
+    if not tick and not untick and complete is None:
+        raise Refused("Nothing asked: give statuses to tick or untick, or complete.")
+    if page.per_period and not (folder / page.name).is_dir():
+        if read_profile(folder).get("Provisional tax", "").casefold() != "yes":
+            raise Refused(f"{folder.name}'s provisional tax is No, so there's no Provisional Tax page.")
+    return folder, Request(folder.name, page, period, tick, untick, complete)
 
 
-def check_clock(now: datetime) -> Check:
-    local = datetime.now().astimezone()
-    return Check("Clock", True, f"SAST {now:%Y-%m-%d %H:%M:%S}; this computer says {local:%H:%M:%S} ({local.tzname()})")
+TICK_FIELDS = {"data", "user", "client", "page", "period", "tick", "untick", "complete"}
 
 
-def check_tool_folder() -> Check:
-    folder = Path(__file__).resolve().parent
-    return Check("Tool folder", True, f"{folder} ({'writable' if os.access(folder, os.W_OK) else 'read only'})")
+def plan(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    user = check_name(text_field(body, "user"), "user name")
+    names = read_names(root)
+    folder, request = tick_request(body, root, names, user)
+    entry = read_entry(root, entry_path(folder, request.page, request.period))
+    copies = duplicates(entry.path)
+    if copies:
+        raise Refused(f"This entry has a duplicate copy ({', '.join(copies)}). It must be merged before any change.")
+    result = make_plan(entry, request, names)
+    if result.empty:
+        return OK, result.readback
+    return OK, f"{result.readback}\n\nBase: {entry.base}"
 
 
-def sample_view(checks: list[Check], now: datetime) -> str:
-    rows = "".join(
-        f'<tr><td>{c.name}</td><td style="color:{"#0a7d32" if c.ok else "#c0123c"};font-weight:600">'
-        f'{"Pass" if c.ok else "Fail"}</td></tr>'
-        for c in checks
-    )
-    return (
-        '<div style="font-family:system-ui,sans-serif;max-width:420px;border:1px solid #cfe3ea;'
-        'border-radius:12px;padding:16px;background:#dff1f7;color:#06222e">'
-        '<div style="font-weight:700;font-size:18px">CRM tool probe</div>'
-        f'<div style="font-size:13px;margin-bottom:8px">{now:%Y-%m-%d %H:%M} SAST</div>'
-        f'<table style="width:100%;font-size:14px;border-collapse:collapse">{rows}</table></div>'
-    )
+def apply(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    user = check_name(text_field(body, "user"), "user name")
+    base = text_field(body, "base")
+    names = read_names(root)
+    folder, request = tick_request(body, root, names, user)
+    path = entry_path(folder, request.page, request.period)
+    entry = read_entry(root, path)
+    copies = duplicates(path)
+    if copies:
+        raise Refused(f"This entry has a duplicate copy ({', '.join(copies)}). It must be merged before any change.")
+    if entry.base != base:
+        return CHANGED, changed_message(entry, request, names)
+    result = make_plan(entry, request, names)
+    if result.empty:
+        raise Refused("Nothing to change.")
+    now = now_sast()
+    new_text = apply_plan(entry, request, result, names, user, now)
+    make_folder(root, folder / request.page.name, page_context(folder.name, request.page))
+    make_folder(root, path.parent, year_context(folder.name, request.page, request.period))
+    if not save(root, path, new_text, base):
+        return CHANGED, changed_message(read_entry(root, path), request, names)
+    return OK, summary(Entry(path, new_text), request, names)
 
 
-def run_probe(request: ProbeRequest) -> tuple[bool, str]:
-    now = datetime.now(timezone.utc).astimezone(SAST)
-    checks = [check_python(), check_input(request.text)]
-    checks += check_write_replace_delete(request.data, now)
-    checks += [check_read_speed(request.data), check_clock(now), check_tool_folder()]
-    passed = all(c.ok for c in checks)
-    lines = [f"# Probe result: {'PASS' if passed else 'FAIL'}", "", "| Check | Result | Detail |", "|---|---|---|"]
-    lines += [f"| {c.name} | {'Pass' if c.ok else 'Fail'} | {c.detail} |" for c in checks]
-    lines += ["", "## Sample view", "", "```html", sample_view(checks, now), "```"]
-    return passed, "\n".join(lines)
+def changed_message(entry: Entry, request: Request, names: dict[str, str]) -> str:
+    version = entry.version()
+    if entry.text is None:
+        who = "It was removed after the read-back."
+    elif version:
+        who = f"It was last saved {version[0]} by {version[1]}, after the read-back."
+    else:
+        who = "It was changed by hand after the read-back."
+    lines = ["Not saved: this entry changed after the read-back.", who, "", "Here it is now:"]
+    result = make_plan(entry, request, names)
+    lines.append(result.readback)
+    if not result.empty:
+        lines += ["", f"Base: {entry.base}"]
+    return "\n".join(lines)
+
+
+def setup(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    user = check_name(text_field(body, "user"), "user name")
+    names = parse_names(body)
+    confirm = body.get("confirm", False)
+    if not isinstance(confirm, bool):
+        raise Refused('"confirm" must be true or false.')
+    if not confirm:
+        return OK, readback(names) + "\n\nNothing is written until this runs again with \"confirm\": true."
+    build(root, SYSTEM_ROOT / "workspace" / "templates" / "drive-context", names, now_sast(), user)
+    return OK, "The CRM is set up. Staff can add their first client once Google Drive has synced it to their Mac."
+
+
+def version(body: dict) -> tuple[int, str]:
+    match = VERSION_FIELD.search((SYSTEM_ROOT / "workspace" / "version.md").read_text(encoding="utf-8"))
+    number = match.group(1) if match else "unknown"
+    manifest = SYSTEM_ROOT / "deployed.md"
+    if not manifest.is_file():
+        return OK, f"Version {number}, development copy (not deployed)."
+    rows = MANIFEST_ROW.findall(manifest.read_text(encoding="utf-8"))
+    deployed = re.search(r"^- Deployed: (.+)$", manifest.read_text(encoding="utf-8"), re.M)
+    when = deployed.group(1) if deployed else "an unknown date"
+    return OK, f"Version {number}, deployed {when}. All {len(rows)} system files match their fingerprints."
+
+
+def probe(body: dict) -> tuple[int, str]:
+    passed, report = run_probe(parse_probe_request(body))
+    return (OK if passed else CHANGED), report
+
+
+COMMANDS = {
+    "find-client": (find_client, {"data", "name"}, {"data", "name"}),
+    "show": (show, {"data", "client", "page", "period"}, {"data", "client"}),
+    "plan": (plan, TICK_FIELDS, {"data", "user", "client", "page", "period"}),
+    "apply": (apply, TICK_FIELDS | {"base"}, {"data", "user", "client", "page", "period", "base"}),
+    "setup": (setup, {"data", "user", "staff", "practitioners", "offices", "confirm"}, {"data", "user", "staff"}),
+    "version": (version, set(), set()),
+    "probe": (probe, {"data", "text"}, {"data", "text"}),
+}
 
 
 def main(argv: list[str]) -> int:
-    if argv[1:] != ["probe"]:
-        print("Usage: python3 crm.py probe, with the request as JSON on standard input.", file=sys.stderr)
-        return 2
+    if len(argv) != 2 or argv[1] not in COMMANDS:
+        print(f"Usage: python3 -B crm.py <{'|'.join(COMMANDS)}>, with the request as JSON on standard input.",
+              file=sys.stderr)
+        return REFUSED
+    handler, allowed, required = COMMANDS[argv[1]]
     try:
-        passed, report = run_probe(parse_probe_request(sys.stdin.read()))
+        if argv[1] != "probe":
+            check_deployment(SYSTEM_ROOT)
+        code, text = handler(read_request(sys.stdin.read(), allowed, required))
+    except NotReady as e:
+        print(str(e))
+        return NOT_READY
     except Refused as e:
-        print(f"Refused: {e}", file=sys.stderr)
-        return 2
-    print(report)
-    return 0 if passed else 1
+        print(f"Refused: {e}")
+        return REFUSED
+    print(text)
+    return code
 
 
 if __name__ == "__main__":

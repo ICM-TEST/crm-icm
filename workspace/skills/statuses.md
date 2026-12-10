@@ -1,22 +1,20 @@
 # Statuses
 
-Tick or untick statuses, or Set As Complete, on one page for one client and one year or period.
+Tick or untick statuses, or Set As Complete, on one page for one client and one year or period. The tool does every check and the save.
 
 ## Inputs
-- Read: [../shared/work-pages.md](../shared/work-pages.md), [../shared/drive-layout.md](../shared/drive-layout.md), [../shared/error-500.md](../shared/error-500.md), [../templates/page-entry.md](../templates/page-entry.md), [../templates/drive-context/year.md](../templates/drive-context/year.md).
-- Data: `lists/names.md` (slot names); the client's `<Page>/<year or period>/` entry.
+- Read: [../shared/tool.md](../shared/tool.md), [../shared/work-pages.md](../shared/work-pages.md) (what pages and options mean).
 
 ## Steps
-1. Find the client, the page and the year or period. Provisional tax needs a period such as `1st Provisional 2027`. If the client's provisional tax is No and no Provisional Tax folder exists, say so and stop. If the client's folder holds a conflict copy, merge it first: [../shared/drive-layout.md](../shared/drive-layout.md) ("Conflict copies").
-2. Match each requested status to the page's options in [work-pages.md](../shared/work-pages.md), resolving names to slots there (including "for me" and first names: "Slots and names"). A status not in that list, or a KPI status on a page without a KPI box, is not ticked: answer as [error-500.md](../shared/error-500.md) "A value that isn't an option" says.
-3. Open the entry. If it exists, show what is ticked now. If it doesn't, say nothing is ticked yet and that this tick will start the entry.
-4. Read back what will change: statuses to tick, to untick, Set As Complete. Wait for a clear yes.
-5. If the year or period folder or entry doesn't exist (first use): create the folder with its `CONTEXT.md` from the year template, then the entry from the entry template with the exact file name.
-6. Tick: add the line `<status as stored> — set by <user>, <yyyy-mm-dd hh:mm>` in the right box, using the user name from the Project instruction. Untick: remove the line. Leave other ticks and their stamps untouched.
-7. Set As Complete uses the same stamp in the Complete box.
+1. Run `find-client` with the name they gave. "Found": use that name. "Closest match" or "Several clients match": ask which client, then go on with the exact name. "No client matches": say so and stop.
+2. Run `plan` with the client, page, year or period, and the statuses to tick or untick as they said them. Use `complete` for Set As Complete.
+3. Exit 2: say what the output says, in plain words, and stop. A value that isn't an option comes back with the page's options: give them as written.
+4. Show the read-back word for word, without the `Base:` line. If it says "Nothing to change.", stop there. Otherwise wait for a clear yes.
+5. Run `apply` with the same request and the `Base:` from `plan`.
+6. Exit 1: someone changed the entry. Say who and when, show the new read-back, wait for a new yes, and `apply` again with the new `Base:`.
 
 ## Output
-One plain line: what is now ticked.
+The tool's "Saved." line, in plain words.
 
 ## Human check
-Step 4: the staff member confirms the ticks and unticks before the entry is written.
+Step 4: the staff member confirms before anything is saved.

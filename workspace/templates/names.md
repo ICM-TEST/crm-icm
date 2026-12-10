@@ -1,4 +1,5 @@
 # names
+Version: <yyyy-mm-dd hh:mm:ss> — <user name>
 
 Each slot and the display name it stands for. Blank until filled at setup. Claude reads this file and never edits it.
 

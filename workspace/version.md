@@ -5,7 +5,7 @@ released: 2026-11-24
 
 # Structure version
 
-This snapshot's version is in the frontmatter above. If someone asks which version they're on, give it in one line. Updates arrive when the practice presses Sync on their Project after the system provider tells them. Written only by Ross's `tools/release.py`.
+This snapshot's version is in the frontmatter above. If someone asks which version they're on, give it in one line. Updates arrive by themselves: the system provider deploys them to the `CRM System` folder and Google Drive syncs them to every Mac. While one is syncing, the tool answers that the system is updating. Written only by the provider's `tools/release.py`.
 
 ## What changed
 - 0.1.1 (2026-11-23): First release
