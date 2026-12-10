@@ -8,9 +8,9 @@ Fields and allowed values: [client-fields.md](../shared/client-fields.md). Sensi
 - Name: <Client Name>
 - Marital status: <one of the fixed list>
 - Contact number: <primary>
-- Additional contact numbers: <zero or more, one per line>
+- Additional contact numbers: <zero or more, separated by commas>
 - Email: <primary>
-- Additional emails: <zero or more, one per line>
+- Additional emails: <zero or more, separated by commas>
 - Postal address: <address>
 - Physical address: <address>
 - Income tax number (sensitive): <number>

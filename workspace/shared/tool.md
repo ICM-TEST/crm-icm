@@ -21,20 +21,36 @@ END
 | Command | Does | Fields |
 |---|---|---|
 | `find-client` | Matches a typed name to a client | `data`, `name` |
-| `show` | A client's summary, or one entry | `data`, `client`, optional `page`, `period` |
-| `plan` | Checks a status change and returns the read-back and a `Base:` line. Saves nothing | `data`, `user`, `client`, `page`, `period`, `tick`, `untick`, `complete` |
-| `apply` | Saves the change in `plan`, only if the entry is unchanged | the same fields as `plan`, plus `base` |
+| `show` | A client's summary, or one entry with its timeline | `data`, `client`, optional `page`, `period` |
+| `plan` | Checks a change and returns the read-back and a `Base:` line. Saves nothing | `data`, `user`, `change`, and the fields of that change |
+| `apply` | Saves the change in `plan`, only if nothing changed since the read-back | the same fields as `plan`, plus `base` |
 | `version` | This system's version, and whether every file matches | none: send `{}` |
+| `setup` | First run only: [../skills/setup.md](../skills/setup.md) | `data`, `user`, `staff`, `practitioners`, `offices`, `confirm` |
 
-`tick` and `untick` are lists of statuses as the person said them, for example `["Docs Received", "Prep In Progress for me"]`. `complete` is `true` to Set As Complete, `false` to untick it. `period` is a year such as `2026`, or `1st Provisional 2027` on Provisional Tax.
+## Changes
+
+`change` says which. `client` is always the exact name from `find-client`.
+
+| `change` | For | Fields |
+|---|---|---|
+| `entry` | Ticks, unticks, Set As Complete and a new note, on one entry | `client`, `page`, `period`, any of `tick`, `untick`, `complete`, `note` |
+| `fix-note` | Correcting or removing a note | `client`, `page`, `period`, `at`, then `text` or `"remove": true`, optional `starts` |
+| `profile` | Changing profile fields | `client`, `fields` |
+| `new-client` | Adding a client | `client`, `fields` |
+| `merge` | Merging a duplicate copy | `client`, `file` (`log`, `profile` or `entry`, with `page` and `period`), optional `pick` |
+
+- `tick` and `untick` are lists of statuses as the person said them, for example `["Docs Received", "Prep In Progress for me"]`. `complete` is `true` to Set As Complete, `false` to untick it.
+- `period` is a year such as `2026`, or `1st Provisional 2027` on Provisional Tax.
+- `fields` maps each field to its value as said, for example `{"Office": "Harbour office"}`. `pick` does the same for the answers to a merge's questions.
+- A read-back that ends in questions has no `Base:` line: ask them, then plan again with the answers.
 
 ## What comes back
 
 | Exit code | Means | What you do |
 |---|---|---|
 | 0 | Done | Use the output. After `plan`, show the read-back word for word, but never the `Base:` line |
-| 1 | The entry changed after the read-back. Nothing was saved | Say who changed it and when, from the output, show the new read-back, and wait for a new yes. Then `apply` with the new `Base:` |
-| 2 | Refused: the output says why (not an option, a duplicate copy, bad input) | Say it in plain words. Nothing was saved |
+| 1 | The file changed after the read-back. Nothing was saved | Say who changed it and when, from the output, show the new read-back, and wait for a new yes. Then `apply` with the new `Base:` |
+| 2 | Refused: the output says why (not an option, a duplicate copy to merge first, bad input) | Say it in plain words. Nothing was saved |
 | 3 | The system is updating, or a system file doesn't match | Say "The system is updating. Try again in a minute." and stop. If it keeps happening, contact the system provider |
 
 Any other failure: say it didn't work, show nothing technical, and stop.

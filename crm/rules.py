@@ -57,6 +57,14 @@ def check_name(value: str, what: str) -> str:
     return text
 
 
+def clean_text(value: str, what: str, limit: int) -> str:
+    parts = ["".join(ch for ch in line if ch.isprintable()).strip() for line in value.splitlines()]
+    text = " / ".join(" ".join(part.split()) for part in parts if part.strip())
+    if len(text) > limit:
+        raise Refused(f"A {what} can be at most {limit} characters.")
+    return text
+
+
 def find_page(value: str) -> Page:
     wanted = fold(value)
     for page in PAGES:

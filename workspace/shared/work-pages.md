@@ -68,4 +68,17 @@ The entry file ([../templates/page-entry.md](../templates/page-entry.md)) holds 
 
 ## Notes
 
-Per entry. Each note: date, time, user name only (no Google account), the note in plain text, and under it a snapshot of every status ticked in that entry at the moment it was written (stored as above). The snapshot is frozen: it records the ticks at that moment and is never updated afterwards. Unticking a status later doesn't change old snapshots, and correcting a note keeps its original snapshot. **Newest last.** Notes can be corrected or removed (unlike the client log). Steps: [../skills/notes.md](../skills/notes.md).
+Each entry's Notes section is its **timeline**, oldest first: one line for every status change and every written note, each with the date and time and the user name only (no Google account).
+
+```
+- 2026-03-02 09:14 — Thandi Mokoena — Ticked Submitted
+- 2026-03-05 10:42 — Pieter van Wyk — Unticked Submitted (set by Thandi Mokoena, 2026-03-02 09:14)
+- 2026-03-05 10:42 — Pieter van Wyk — Note: Client sent the wrong IRP5, resubmitting once the new one arrives.
+```
+
+- The tool writes every line, in the same save as the change. A note given with a tick shares its time.
+- **Status lines are locked:** nobody edits or removes them.
+- **A note can be corrected or removed.** A correction keeps the note's time and adds `(edited <time> by <user>)`. A removal leaves `Note removed by <user>, <time>`.
+- Notes written before the timeline (headed `### <date> <time> — <user>`) stay as they are, above it.
+
+Steps: [../skills/notes.md](../skills/notes.md).

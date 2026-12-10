@@ -87,8 +87,8 @@ class Crm(unittest.TestCase):
         self.tmp.cleanup()
 
     def body(self, **fields) -> dict:
-        base = {"data": str(self.data), "user": "Thandi Mokoena", "client": "Johan Pretorius", "page": "Income Tax",
-                "period": "2026"}
+        base = {"data": str(self.data), "user": "Thandi Mokoena", "change": "entry", "client": "Johan Pretorius",
+                "page": "Income Tax", "period": "2026"}
         base.update(fields)
         return base
 

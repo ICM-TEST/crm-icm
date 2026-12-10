@@ -1,9 +1,17 @@
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
-from files import (COMPLETE_LINE, SEP, TICK_LINE, VERSION_LINE, Entry, Tick, complete_tick, new_entry_text, section,
-                   stamp, ticks, version_line)
-from rules import COMPLETE, Page, Refused, join_and, shown, stored
+from contexts import page_context, year_context
+from drafts import Draft
+from files import (COMPLETE_LINE, SEP, TICK_LINE, TIMELINE_LINE, VERSION_LINE, Entry, Tick, client_folder,
+                   complete_tick, duplicates, entry_path, make_folder, new_entry_text, read_entry, read_profile, save,
+                   section, stamp, ticks, version_line)
+from request import bool_field, list_field, text_field
+from rules import COMPLETE, Page, Refused, check_period, clean_text, find_page, join_and, resolve_option, shown, stored
+
+ENTRY_FIELDS = {"tick", "untick", "complete", "note"}
+NOTE_LIMIT = 2000
 
 
 @dataclass(frozen=True)
@@ -14,6 +22,7 @@ class Request:
     tick: tuple[str, ...]
     untick: tuple[str, ...]
     complete: bool | None
+    note: str | None
 
 
 @dataclass(frozen=True)
@@ -23,10 +32,11 @@ class Plan:
     to_untick: tuple[Tick, ...]
     set_complete: bool
     unset_complete: Tick | None
+    note: str | None
 
     @property
     def empty(self) -> bool:
-        return not (self.to_tick or self.to_untick or self.set_complete or self.unset_complete)
+        return not (self.to_tick or self.to_untick or self.set_complete or self.unset_complete or self.note)
 
 
 def box_of(page: Page, option: str) -> str:
@@ -58,7 +68,7 @@ def make_plan(entry: Entry, request: Request, names: dict[str, str]) -> Plan:
         f"{request.client} · {request.period}")
     lines = [title]
     if entry.text is None:
-        lines.append("Nothing is ticked yet. This change will start the entry.")
+        lines.append("Nothing is recorded yet. This change will start the entry.")
     elif current:
         lines.append(f"Ticked now: {', '.join(shown(t.option, names) for t in current)}.")
     else:
@@ -75,9 +85,11 @@ def make_plan(entry: Entry, request: Request, names: dict[str, str]) -> Plan:
         lines.append(f"Already ticked: {', '.join(shown(o, names) for o in already)}.")
     if not_ticked:
         lines.append(f"Not ticked, so nothing to untick: {', '.join(shown(o, names) for o in not_ticked)}.")
-    plan = Plan("", to_tick, to_untick, set_complete, unset_complete)
+    if request.note:
+        lines.append(f"I'll add the note: “{request.note}”")
+    plan = Plan("", to_tick, to_untick, set_complete, unset_complete, request.note)
     lines.append("Nothing to change." if plan.empty else "Go ahead?")
-    return Plan("\n".join(lines), to_tick, to_untick, set_complete, unset_complete)
+    return Plan("\n".join(lines), to_tick, to_untick, set_complete, unset_complete, request.note)
 
 
 def insert_in_section(lines: list[str], heading: str, new: list[str], after_last_matching) -> None:
@@ -134,8 +146,22 @@ def apply_plan(entry: Entry, request: Request, plan: Plan, names: dict[str, str]
             insert_in_section(lines, "## Complete box", [new_line], lambda s: False)
         timeline.append(COMPLETE if plan.set_complete else (
             f"Unticked Set As Complete (set by {plan.unset_complete.user}, {plan.unset_complete.when})"))
-    insert_in_section(lines, "## Notes", [f"- {when} — {user} — {item}" for item in timeline],
-                      lambda s: bool(s) and not s.startswith("<!--"))
+    if plan.note:
+        timeline.append(f"Note: {plan.note}")
+    add_timeline(lines, [f"- {when} — {user} — {item}" for item in timeline])
+    return finish(lines, now, user)
+
+
+def add_timeline(lines: list[str], new: list[str]) -> None:
+    span = section(lines, "## Notes")
+    if span is not None:
+        body = [line.strip() for line in lines[span[0] + 1:span[1]] if line.strip() and not line.strip().startswith("<!--")]
+        if body and not TIMELINE_LINE.fullmatch(body[-1]):
+            new = [""] + new
+    insert_in_section(lines, "## Notes", new, lambda s: bool(s) and not s.startswith("<!--"))
+
+
+def finish(lines: list[str], now: datetime, user: str) -> str:
     if len(lines) > 1 and VERSION_LINE.fullmatch(lines[1]):
         lines[1] = version_line(now, user)
     else:
@@ -146,6 +172,47 @@ def apply_plan(entry: Entry, request: Request, plan: Plan, names: dict[str, str]
 def summary(entry: Entry, request: Request, names: dict[str, str]) -> str:
     current = ticked_now(entry, request.page)
     where = request.period if request.page.per_period else f"{request.page.name} {request.period}"
+    noted = " The note is added." if request.note else ""
     if not current:
-        return f"Saved. {request.client}{SEP}{where} has nothing ticked now."
-    return f"Saved. {request.client}{SEP}{where} now has {join_and([shown(t.option, names) for t in current])}."
+        return f"Saved. {request.client}{SEP}{where} has nothing ticked now.{noted}"
+    return f"Saved. {request.client}{SEP}{where} now has {join_and([shown(t.option, names) for t in current])}.{noted}"
+
+
+def entry_request(body: dict, root: Path, names: dict[str, str], user: str) -> tuple[Path, Request]:
+    folder = client_folder(root, text_field(body, "client"))
+    page = find_page(text_field(body, "page"))
+    period = check_period(page, text_field(body, "period"))
+    complete = bool_field(body, "complete")
+    tick = tuple(resolve_option(s, page, names, user) for s in list_field(body, "tick"))
+    untick = tuple(resolve_option(s, page, names, user) for s in list_field(body, "untick"))
+    note = clean_text(text_field(body, "note"), "note", NOTE_LIMIT) if "note" in body else None
+    if not tick and not untick and complete is None and not note:
+        raise Refused("Nothing asked: give statuses to tick or untick, complete, or a note.")
+    if page.per_period and not (folder / page.name).is_dir():
+        if read_profile(folder).get("Provisional tax", "").casefold() != "yes":
+            raise Refused(f"{folder.name}'s provisional tax is No, so there's no Provisional Tax page.")
+    return folder, Request(folder.name, page, period, tick, untick, complete, note)
+
+
+def refuse_copies(path: Path, what: str) -> None:
+    copies = duplicates(path)
+    if copies:
+        raise Refused(f"The {what} has a duplicate copy ({', '.join(copies)}). It must be merged before any change.")
+
+
+def prepare_entry(body: dict, root: Path, names: dict[str, str], user: str) -> Draft:
+    folder, request = entry_request(body, root, names, user)
+    path = entry_path(folder, request.page, request.period)
+    entry = read_entry(root, path)
+    refuse_copies(path, "entry")
+    plan = make_plan(entry, request, names)
+
+    def write(now: datetime) -> str | None:
+        new_text = apply_plan(entry, request, plan, names, user, now)
+        make_folder(root, folder / request.page.name, page_context(folder.name, request.page))
+        make_folder(root, path.parent, year_context(folder.name, request.page, request.period, path.name))
+        if not save(root, path, new_text, entry.base):
+            return None
+        return summary(Entry(path, new_text), request, names)
+
+    return Draft(plan.readback, entry.base, plan.empty, write, "entry", entry.version(), entry.text is not None)

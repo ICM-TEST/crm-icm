@@ -16,6 +16,10 @@ VERSION_LINE = re.compile(r"Version: (?P<when>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2
 NAMES_ROW = re.compile(r"\|\s*(?P<slot>(?:Staff|Practitioner|Office) \d)\s*\|\s*(?P<name>[^|]*?)\s*\|")
 FIELD_LINE = re.compile(r"- (?P<key>[^:]+): (?P<value>.*)")
 DUPLICATE_SUFFIX = re.compile(r" \(\d+\)")
+STAMP = r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}"
+NOTE_LINE = re.compile(rf"- (?P<when>{STAMP}) — (?P<user>.+?) — Note: (?P<text>.*?)"
+                       rf"(?P<edited> \(edited {STAMP} by .+\))?")
+TIMELINE_LINE = re.compile(rf"- (?P<when>{STAMP}) — .+")
 
 
 @dataclass(frozen=True)
@@ -197,28 +201,6 @@ def new_entry_text(client: str, page: Page, period: str) -> str:
         parts += ["## KPI box", ""]
     parts += ["## Complete box", "", "- Set As Complete: not ticked", "", "## Notes", ""]
     return "\n".join(parts) + "\n"
-
-
-def year_context(client: str, page: Page, period: str) -> str:
-    kind = "period" if page.per_period else "tax year"
-    return (
-        f"# CONTEXT: {page.name} {period}\n\n"
-        f"This folder holds {client}'s {page.name} entry for {kind} {period}.\n\n"
-        "| Item | What it is |\n|---|---|\n"
-        f"| `{entry_name(client, page, period)}` | The entry: statuses ticked, with who set them and when, "
-        "the Set As Complete tick, and the notes |\n\n"
-        "One entry per folder.\n"
-    )
-
-
-def page_context(client: str, page: Page) -> str:
-    kind = "period" if page.per_period else "tax year"
-    return (
-        f"# CONTEXT: {page.name}\n\n"
-        f"This folder holds {client}'s {page.name} history.\n\n"
-        f"It holds one folder per {kind}. Each holds one entry file with its ticked statuses and notes.\n\n"
-        "Folders appear when work is first recorded.\n"
-    )
 
 
 def save(root: Path, path: Path, text: str, expected: str) -> bool:

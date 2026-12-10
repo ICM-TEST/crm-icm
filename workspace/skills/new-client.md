@@ -1,21 +1,19 @@
 # New client
 
+Add a client. The tool builds the client's folder, profile, log and page folders.
+
 ## Inputs
-- Read: [../shared/client-fields.md](../shared/client-fields.md), [../shared/drive-layout.md](../shared/drive-layout.md), [../templates/client-profile.md](../templates/client-profile.md), [../templates/client-log.md](../templates/client-log.md), [../templates/drive-context/client.md](../templates/drive-context/client.md), [../templates/drive-context/page.md](../templates/drive-context/page.md), [../shared/work-pages.md](../shared/work-pages.md) ("Slots and names").
-- Data: `lists/names.md` (to show practitioner and office names); `clients/` (to check the client doesn't exist, searching as [../shared/drive-layout.md](../shared/drive-layout.md) says, "Finding things").
+- Read: [../shared/tool.md](../shared/tool.md), [../shared/client-fields.md](../shared/client-fields.md) (the fields and their options).
 
 ## Steps
-1. Search `clients/` for the name. If a folder exists, stop and say so.
-2. Ask the fields one group at a time (personal, bank, classification). Offer the fixed options for client type, and the practitioner and office names from `names`. Store practitioner and office as [work-pages.md](../shared/work-pages.md) says. Provisional tax: ask Yes or No, never assume. Income tax is Yes, don't ask. Status, sign-up and Balance due start as [client-fields.md](../shared/client-fields.md) says ("Classification"); ask sign-up.
-3. Read the whole profile back, grouped, every number in full, sensitive fields included, so a typo can be caught. Wait for a clear yes.
-4. Look for the client again. If someone added them since step 1, write nothing and say so. Otherwise create `clients/<Client Name>/`, with its `CONTEXT.md` from the client template.
-5. Create `<Client Name> – Profile.md` from the profile template, with its Version line.
-6. Create `<Client Name> – Log – <user name>.md` from the log template. First line: `Client created`, stamped with the user name and date and time.
-7. Create the page folders `Income Tax`, `Admin Penalty`, `FICA`, `Tax Clearance`, and `Provisional Tax` only if provisional tax is Yes. Each gets its `CONTEXT.md` from the page template.
-8. Create no year or period folders. They appear on first use.
+1. Run `find-client` with the name. "Found" or "Closest match" on the same person: say the client exists and stop.
+2. Ask the fields one group at a time: personal and contact, bank details, classification. Offer the fixed options for client type, and the practitioner and office names the tool gives. Ask Provisional tax and Sign-up every time: they have no default. Don't ask Income tax or Status: the tool sets them.
+3. Run `plan` with `"change": "new-client"`, `client`: the full name, and `fields`: every answer as the person gave it.
+4. Exit 2: say what the output says, ask again for that field, and plan again.
+5. Show the read-back word for word, without the `Base:` line. Wait for a clear yes, then `apply` with the same request and the `Base:`.
 
 ## Output
-One plain line: the client is set up, and whether Provisional Tax was included.
+The tool's "Saved." line, in plain words.
 
 ## Human check
-Step 3: the staff member confirms every field before anything is written.
+Step 5: the staff member confirms every field before anything is saved.

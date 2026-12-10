@@ -105,9 +105,7 @@ Find files and lines with a local text search over the folder, for example `grep
 
 Google Drive for desktop can create a duplicate when two Macs change the same file before it syncs: the same name plus a suffix, for example `<Client Name> – Profile (1).md`, or a name containing "conflict". The file without the suffix is the original.
 - **Reading** is fine. Reports include the client; their foot adds `<n> client(s) have a duplicate file: <names>.`
-- **Before changing** a client with a copy, merge it, then carry on with the request:
-  - **A log:** keep every line of both, drop exact duplicates, sort oldest first, save as the original. Tell the person: "I merged two copies of <Client>'s log; nothing was lost."
-  - **A profile or entry:** lines in only one copy that are only added to (log lines) are kept. For each field or tick that differs, show both in one read-back, each with who saved that copy and when, from its Version line, for example "Office: <A> in one copy, <B> in the other. Which is right?", and wait for the answers. Save as the original and add the log line `Merged two copies of the <file>`. No answer: change nothing.
-  - Move the spare copy to `merged/` as `<yyyy-mm-dd hh-mm> <file name>`. Never delete either copy.
-
-`<file>` is the plain kind of file: "log", "profile" or "<page> <year or period> entry", never the file name.
+- **Before changing** a client with a copy, the tool refuses the change until the copy is merged. Merge it with `plan` and `apply`, `"change": "merge"`, then carry on with the request ([tool.md](tool.md)):
+  - **A log** (`"file": "log"`): every line of both is kept. Nothing to ask.
+  - **A profile** (`"file": "profile"`) **or an entry** (`"file": "entry"` with the page and period): the read-back lists each field or tick that differs, with who saved each copy and when. Ask the person each question, then plan again with `pick`, for example `{"Office": "Harbour office"}` or `{"Invoiced": "ticked"}`. An entry keeps every timeline line of both copies.
+  - The tool moves the spare copy to `merged/` as `<yyyy-mm-dd hh-mm> <file name>`. Neither copy is deleted.

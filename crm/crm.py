@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 import hashlib
-import json
 import re
 import sys
 from pathlib import Path
 
 from clock import now_sast
-from files import (Entry, client_folder, client_names, data_root, duplicates, entry_path, make_folder, notes_tail,
-                   page_context, periods, read_entry, read_names, read_profile, save, year_context)
+from drafts import Draft
+from files import (client_folder, client_names, data_root, duplicates, entry_path, notes_tail, periods, read_entry,
+                   read_names, read_profile)
 from first_run import build, parse_names, readback
+from merge import MERGE_FIELDS, prepare_merge
+from notes import FIX_FIELDS, prepare_fix_note
 from probe import parse_probe_request, run_probe
-from rules import PAGES, Refused, check_name, check_period, find_page, resolve_option, shown
-from ticks import Request, apply_plan, make_plan, summary, ticked_now
+from profile import NEW_CLIENT_FIELDS, PROFILE_FIELDS, prepare_new_client, prepare_profile, slot_name
+from request import check_keys, read_json, text_field
+from rules import PAGES, Refused, check_name, check_period, find_page, shown
+from ticks import ENTRY_FIELDS, prepare_entry, ticked_now
 
 SYSTEM_ROOT = Path(__file__).resolve().parent.parent
 VERSION_FIELD = re.compile(r"^version: (\S+)$", re.M)
@@ -39,36 +43,6 @@ def check_deployment(root: Path) -> None:
             raise NotReady(UPDATING)
 
 
-def read_request(raw: str, allowed: set[str], required: set[str]) -> dict:
-    try:
-        body = json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise Refused(f"The request is not valid JSON: {e.msg}, line {e.lineno}.") from None
-    if not isinstance(body, dict):
-        raise Refused("The request must be one JSON object.")
-    unknown = sorted(set(body) - allowed)
-    if unknown:
-        raise Refused(f"Unknown field(s): {', '.join(unknown)}.")
-    missing = sorted(k for k in required if k not in body)
-    if missing:
-        raise Refused(f"Missing field(s): {', '.join(missing)}.")
-    return body
-
-
-def text_field(body: dict, key: str) -> str:
-    value = body.get(key)
-    if not isinstance(value, str) or not value.strip():
-        raise Refused(f'"{key}" must be text.')
-    return value
-
-
-def list_field(body: dict, key: str) -> tuple[str, ...]:
-    value = body.get(key, [])
-    if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
-        raise Refused(f'"{key}" must be a list of statuses.')
-    return tuple(value)
-
-
 def find_client(body: dict) -> tuple[int, str]:
     root = data_root(text_field(body, "data"))
     typed = " ".join(text_field(body, "name").split())[:80]
@@ -83,13 +57,6 @@ def find_client(body: dict) -> tuple[int, str]:
     if close:
         return OK, "Several clients match:\n" + "\n".join(f"- {n}" for n in close[:20])
     return OK, f'No client matches "{typed}".'
-
-
-def slot_display(value: str, names: dict[str, str]) -> str:
-    match = re.fullmatch(r"(?P<slot>(?:Practitioner|Office) \d)(?: \((?P<name>.+)\))?", value)
-    if not match:
-        return value or "not set"
-    return match.group("name") or names.get(match.group("slot"), match.group("slot"))
 
 
 def show(body: dict) -> tuple[int, str]:
@@ -119,8 +86,8 @@ def show(body: dict) -> tuple[int, str]:
     profile = read_profile(folder)
     lines = [folder.name, " · ".join([
         f"Status: {profile.get('Status', 'not set')}",
-        f"Practitioner: {slot_display(profile.get('Assigned tax practitioner', ''), names)}",
-        f"Office: {slot_display(profile.get('Office', ''), names)}",
+        f"Practitioner: {slot_name(profile.get('Assigned tax practitioner', ''), names)}",
+        f"Office: {slot_name(profile.get('Office', ''), names)}",
         f"Provisional tax: {profile.get('Provisional tax', 'not set')}",
     ])]
     for page in PAGES:
@@ -135,79 +102,58 @@ def show(body: dict) -> tuple[int, str]:
     return OK, "\n".join(lines)
 
 
-def tick_request(body: dict, root: Path, names: dict[str, str], user: str):
-    folder = client_folder(root, text_field(body, "client"))
-    page = find_page(text_field(body, "page"))
-    period = check_period(page, text_field(body, "period"))
-    complete = body.get("complete")
-    if complete is not None and not isinstance(complete, bool):
-        raise Refused('"complete" must be true, false or left out.')
-    tick = tuple(resolve_option(s, page, names, user) for s in list_field(body, "tick"))
-    untick = tuple(resolve_option(s, page, names, user) for s in list_field(body, "untick"))
-    if not tick and not untick and complete is None:
-        raise Refused("Nothing asked: give statuses to tick or untick, or complete.")
-    if page.per_period and not (folder / page.name).is_dir():
-        if read_profile(folder).get("Provisional tax", "").casefold() != "yes":
-            raise Refused(f"{folder.name}'s provisional tax is No, so there's no Provisional Tax page.")
-    return folder, Request(folder.name, page, period, tick, untick, complete)
+CHANGES = {
+    "entry": (prepare_entry, {"client", "page", "period"} | ENTRY_FIELDS, {"client", "page", "period"}),
+    "fix-note": (prepare_fix_note, FIX_FIELDS, {"client", "page", "period", "at"}),
+    "profile": (prepare_profile, PROFILE_FIELDS, {"client", "fields"}),
+    "new-client": (prepare_new_client, NEW_CLIENT_FIELDS, {"client", "fields"}),
+    "merge": (prepare_merge, MERGE_FIELDS, {"client", "file"}),
+}
+CHANGE_FIELDS = {"data", "user", "change"}
+ALL_CHANGE_FIELDS = CHANGE_FIELDS | {"base"} | set().union(*(allowed for _, allowed, _ in CHANGES.values()))
 
 
-TICK_FIELDS = {"data", "user", "client", "page", "period", "tick", "untick", "complete"}
+def prepare(body: dict) -> Draft:
+    kind = text_field(body, "change")
+    if kind not in CHANGES:
+        raise Refused(f'"change" must be one of {", ".join(CHANGES)}, not "{kind}".')
+    handler, allowed, required = CHANGES[kind]
+    check_keys(body, allowed | CHANGE_FIELDS | {"base"}, required | CHANGE_FIELDS)
+    root = data_root(text_field(body, "data"))
+    user = check_name(text_field(body, "user"), "user name")
+    return handler(body, root, read_names(root), user)
 
 
 def plan(body: dict) -> tuple[int, str]:
-    root = data_root(text_field(body, "data"))
-    user = check_name(text_field(body, "user"), "user name")
-    names = read_names(root)
-    folder, request = tick_request(body, root, names, user)
-    entry = read_entry(root, entry_path(folder, request.page, request.period))
-    copies = duplicates(entry.path)
-    if copies:
-        raise Refused(f"This entry has a duplicate copy ({', '.join(copies)}). It must be merged before any change.")
-    result = make_plan(entry, request, names)
-    if result.empty:
-        return OK, result.readback
-    return OK, f"{result.readback}\n\nBase: {entry.base}"
+    if "base" in body:
+        raise Refused('"base" belongs to apply, not plan.')
+    draft = prepare(body)
+    return OK, draft.readback if draft.empty else f"{draft.readback}\n\nBase: {draft.base}"
 
 
 def apply(body: dict) -> tuple[int, str]:
-    root = data_root(text_field(body, "data"))
-    user = check_name(text_field(body, "user"), "user name")
     base = text_field(body, "base")
-    names = read_names(root)
-    folder, request = tick_request(body, root, names, user)
-    path = entry_path(folder, request.page, request.period)
-    entry = read_entry(root, path)
-    copies = duplicates(path)
-    if copies:
-        raise Refused(f"This entry has a duplicate copy ({', '.join(copies)}). It must be merged before any change.")
-    if entry.base != base:
-        return CHANGED, changed_message(entry, request, names)
-    result = make_plan(entry, request, names)
-    if result.empty:
-        raise Refused("Nothing to change.")
-    now = now_sast()
-    new_text = apply_plan(entry, request, result, names, user, now)
-    make_folder(root, folder / request.page.name, page_context(folder.name, request.page))
-    make_folder(root, path.parent, year_context(folder.name, request.page, request.period))
-    if not save(root, path, new_text, base):
-        return CHANGED, changed_message(read_entry(root, path), request, names)
-    return OK, summary(Entry(path, new_text), request, names)
+    draft = prepare(body)
+    if draft.base != base:
+        return CHANGED, changed_message(draft)
+    if draft.empty:
+        raise Refused("Nothing to save: the read-back has nothing to change, or questions still to answer.")
+    message = draft.write(now_sast())
+    if message is None:
+        return CHANGED, changed_message(prepare(body))
+    return OK, message
 
 
-def changed_message(entry: Entry, request: Request, names: dict[str, str]) -> str:
-    version = entry.version()
-    if entry.text is None:
-        who = "It was removed after the read-back."
-    elif version:
-        who = f"It was last saved {version[0]} by {version[1]}, after the read-back."
+def changed_message(draft: Draft) -> str:
+    if not draft.exists:
+        who = "Someone else changed it after the read-back."
+    elif draft.version:
+        who = f"It was last saved {draft.version[0]} by {draft.version[1]}, after the read-back."
     else:
         who = "It was changed by hand after the read-back."
-    lines = ["Not saved: this entry changed after the read-back.", who, "", "Here it is now:"]
-    result = make_plan(entry, request, names)
-    lines.append(result.readback)
-    if not result.empty:
-        lines += ["", f"Base: {entry.base}"]
+    lines = [f"Not saved: this {draft.subject} changed after the read-back.", who, "", "Here it is now:", draft.readback]
+    if not draft.empty:
+        lines += ["", f"Base: {draft.base}"]
     return "\n".join(lines)
 
 
@@ -244,8 +190,8 @@ def probe(body: dict) -> tuple[int, str]:
 COMMANDS = {
     "find-client": (find_client, {"data", "name"}, {"data", "name"}),
     "show": (show, {"data", "client", "page", "period"}, {"data", "client"}),
-    "plan": (plan, TICK_FIELDS, {"data", "user", "client", "page", "period"}),
-    "apply": (apply, TICK_FIELDS | {"base"}, {"data", "user", "client", "page", "period", "base"}),
+    "plan": (plan, ALL_CHANGE_FIELDS, CHANGE_FIELDS),
+    "apply": (apply, ALL_CHANGE_FIELDS, CHANGE_FIELDS | {"base"}),
     "setup": (setup, {"data", "user", "staff", "practitioners", "offices", "confirm"}, {"data", "user", "staff"}),
     "version": (version, set(), set()),
     "probe": (probe, {"data", "text"}, {"data", "text"}),
@@ -261,7 +207,9 @@ def main(argv: list[str]) -> int:
     try:
         if argv[1] != "probe":
             check_deployment(SYSTEM_ROOT)
-        code, text = handler(read_request(sys.stdin.read(), allowed, required))
+        body = read_json(sys.stdin.read())
+        check_keys(body, allowed, required)
+        code, text = handler(body)
     except NotReady as e:
         print(str(e))
         return NOT_READY

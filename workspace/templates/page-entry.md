@@ -19,4 +19,4 @@ Version: <yyyy-mm-dd hh:mm:ss> — <user name>
 
 ## Notes
 
-<!-- Newest last. Each note: ### <yyyy-mm-dd> <hh:mm> — <user>, a blank line, the note as plain text, a blank line, then: Statuses at the time: <every status ticked in this entry, or "none"> -->
+<!-- The timeline, oldest first, written by the tool: - <yyyy-mm-dd hh:mm> — <user> — <Ticked …, Unticked … (set by …), Set As Complete, or Note: …> -->
