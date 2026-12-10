@@ -13,8 +13,7 @@ It runs in two phases, in this order:
 
 Older years stay in the old CRM. Keep it readable after go-live.
 
-> **Status:** the import tools (`tools/import_profiles.py`, then a pages tool) are not built yet. They will be built
-> from the sample export (step 3) and released with the version notes. Until then, follow steps 1–4 only.
+> **Status:** profiles load with `crm import` (below). The work-pages import is designed once the old CRM's page export is known.
 
 ## Ground rules
 
@@ -31,7 +30,7 @@ Older years stay in the old CRM. Keep it readable after go-live.
 - [ ] Onboarding steps 1–4 are done: `CLAUDE WORKSPACE FILES` exists, is shared and has synced.
 - [ ] `lists/names.md` is filled in: staff, practitioners and offices. The import needs it to turn names into slots.
 - [ ] You know the old CRM's name and who at the practice can run its exports.
-- [ ] The Mac has Python 3 (`python3 --version`) and this repo cloned: `git clone <repo URL> ~/crm-icm`.
+- [ ] The Mac has Python 3 (`python3 --version`) and `CRM System` synced, with the release deployed.
 - [ ] You've made the private folder: `mkdir -p ~/crm-import`.
 - [ ] You've agreed a **switch day** with the practice, the day the old CRM stops being changed.
 
@@ -53,52 +52,50 @@ Send the system provider **only the header row** plus **two made-up rows** in th
 that they build the mapping and the import tool.
 
 ### 4. Approve the mapping
-The system provider sends `mapping.md`, which pairs each old column with a profile field. For example, `Cell` becomes
-Phone, `Category` becomes Client type, and `Consultant` becomes Practitioner. It also turns each old value into one of
-the CRM's fixed options: for example `Yachtie` becomes Crew Yachty, and an old consultant's label becomes their
-practitioner slot. Read every line. Anything marked **?** needs your answer. Save the approved file as
-`~/crm-import/mapping.md`.
+The system provider sends `~/crm-import/request.json`, the whole import request. It pairs each old column with a profile field in `mapping`, for example `Cell` with `Contact number` and `Consultant` with `Practitioner`. It turns each old value into one of the CRM's fixed options in `values`, for example `"Client type": {"Yachtie": "Crew Yachty"}`. Read every line before the dry run.
+
+```json
+{"data": "<path to CLAUDE WORKSPACE FILES>", "csv": "~/crm-import/clients.csv",
+ "mapping": {"Client": "Name", "Tax no": "Income tax number", "Cell": "Contact number", "Consultant": "Practitioner"},
+ "values": {"Client type": {"Yachtie": "Crew Yachty"}}}
+```
+
+A practitioner or office is written as its name or slot exactly as in `lists/names.md`. Every client needs a name, an income tax number, provisional tax (Yes or No) and sign-up (Existing or New). Status comes over if mapped; otherwise it is Active.
 
 ### 5. Dry run
-Nothing is written. Run:
+Nothing is written. In Terminal, from the `CRM System` folder on your Mac:
 
 ```bash
-python3 ~/crm-icm/tools/import_profiles.py --csv ~/crm-import/clients.csv --mapping ~/crm-import/mapping.md --data "<path to CLAUDE WORKSPACE FILES>" --dry-run
+python3 -B crm/crm.py import < ~/crm-import/request.json
 ```
 
-It writes `~/crm-import/check-report.md`:
-
-| Section | What to do |
+| It lists | What to do |
 |---|---|
-| Clients found | Must match the old CRM's count |
-| Values with no option | Add them to the mapping, or correct them in the old CRM and export again |
-| Missing name or tax number | Fill them in the old CRM and export again |
-| Possible duplicates (same name or ID number) | Decide in the old CRM which is right. Two real people with the same name get a middle initial |
-| Already on the Drive | These get skipped. That's expected only when you re-run |
+| CSV rows, and how many are ready | Must match the old CRM's count |
+| Rows to fix: a value that isn't an option, or only close to one | Add it to `values`, or correct it in the old CRM and export again. Nothing is guessed |
+| Rows to fix: no name, tax number, provisional tax or sign-up | Fill them in the old CRM and export again |
+| Rows to fix: the same name as another row | Decide in the old CRM which is right. Two real people with the same name get a middle initial |
+| Already on the Drive | These are skipped and never overwritten. Expected only when you re-run |
 
-Repeat steps 1 and 5 until the report shows **0** in every section except "Clients found".
+Repeat steps 1 and 5 until there are no rows to fix.
 
 ### 6. Test load
-Load into an empty test folder first, never the real one:
+Load into an empty test folder first, never the real one. Make it with `setup` (a provider Cowork project linked to it), then put `"confirm": true` in a copy of the request with `data` set to the test folder, and run the same command with that copy. The tool refuses to load while any row still needs fixing.
 
-```bash
-mkdir -p ~/crm-import/test-load
-python3 ~/crm-icm/tools/import_profiles.py --csv ~/crm-import/clients.csv --mapping ~/crm-import/mapping.md --data ~/crm-import/test-load
-```
-
-Then link `~/crm-import/test-load` to a spare Cowork project in place of `CLAUDE WORKSPACE FILES`, and check:
+Then link the test folder to a spare Cowork project in place of `CLAUDE WORKSPACE FILES`, and check:
 - [ ] **10 clients**, picked across offices and client types, including one Inactive client: "Show me <client>". Every
       field on the card matches the old CRM.
 - [ ] One client with provisional tax Yes has a Provisional Tax folder, and one with No doesn't.
-- [ ] "Show me <client>'s log" shows one line: `Imported from the old CRM`.
-- [ ] A client list for each office (type d report): the counts match the old CRM.
+- [ ] "What happened on <client>?" shows one line: `Imported from the old CRM`.
+- [ ] A client list for each office: the counts match the old CRM.
+- [ ] `python3 -B crm/crm.py check` with `{"data": "<test folder>"}` says everything matches the format.
 
-If anything is wrong, delete `~/crm-import/test-load`, fix the mapping or export, and go back to step 5.
+If anything is wrong, delete the test folder, fix the mapping or export, and go back to step 5.
 
 ### 7. Real load (switch day)
 1. Ask staff to stop changing the old CRM.
 2. Export again (step 1), so the file is current, and repeat the dry run (step 5) until it's clean.
-3. Run the same command with `--data` set to the real `CLAUDE WORKSPACE FILES`.
+3. Run it with `"confirm": true` and `data` set to the real `CLAUDE WORKSPACE FILES`.
 4. Wait until Google Drive for desktop says it's up to date.
 5. Repeat the checks from step 6 on the real folder, from **a different staff Mac**. This proves the files synced.
 

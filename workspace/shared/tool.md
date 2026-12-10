@@ -30,6 +30,8 @@ END
 | `version` | This system's version, and whether every file matches | none: send `{}` |
 | `setup` | First run only: [../skills/setup.md](../skills/setup.md) | `data`, `user`, `staff`, `practitioners`, `offices`, `confirm` |
 
+Provider only, run from the provider's Mac, never in a staff chat: `check` (finds what doesn't match the format), `migrate` (moves data to a new format), `import` (loads clients from the old CRM). A staff member asking for one gets Error 500.
+
 ## Changes
 
 `change` says which. `client` is always the exact name from `find-client`.

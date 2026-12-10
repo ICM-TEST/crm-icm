@@ -10,6 +10,7 @@ from drafts import Draft
 from files import (client_folder, client_names, data_root, duplicates, entry_path, notes_tail, periods, read_entry,
                    read_names, read_profile)
 from first_run import build, parse_names, readback
+from maintenance import check, import_clients, migrate
 from merge import MERGE_FIELDS, prepare_merge
 from notes import FIX_FIELDS, prepare_fix_note
 from probe import parse_probe_request, run_probe
@@ -200,6 +201,21 @@ def show_activity(body: dict) -> tuple[int, str]:
     return OK, client_activity(body, data_root(text_field(body, "data")))
 
 
+def run_check(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    return OK, check(body, root, read_names(root), now_sast())
+
+
+def run_migrate(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    return OK, migrate(body, root, read_names(root), now_sast())
+
+
+def run_import(body: dict) -> tuple[int, str]:
+    root = data_root(text_field(body, "data"))
+    return OK, import_clients(body, root, read_names(root), now_sast())
+
+
 def probe(body: dict) -> tuple[int, str]:
     passed, report = run_probe(parse_probe_request(body))
     return (OK if passed else CHANGED), report
@@ -214,6 +230,9 @@ COMMANDS = {
     "plan": (plan, ALL_CHANGE_FIELDS, CHANGE_FIELDS),
     "apply": (apply, ALL_CHANGE_FIELDS, CHANGE_FIELDS | {"base"}),
     "setup": (setup, {"data", "user", "staff", "practitioners", "offices", "confirm"}, {"data", "user", "staff"}),
+    "check": (run_check, {"data"}, {"data"}),
+    "migrate": (run_migrate, {"data", "user", "confirm"}, {"data", "user"}),
+    "import": (run_import, {"data", "csv", "mapping", "values", "confirm"}, {"data", "csv", "mapping"}),
     "version": (version, set(), set()),
     "probe": (probe, {"data", "text"}, {"data", "text"}),
 }

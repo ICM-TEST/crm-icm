@@ -41,6 +41,12 @@ The system runs from two shared drives. Staff never connect to GitHub.
 
 16. Make a release here: `python3 tools/release.py --note "what changed"`. Then deploy it: `python3 tools/deploy.py --to "<path of CRM System>"`. Google Drive syncs it to every Mac. While a Mac is still syncing, the tool answers "The system is updating", and nothing is saved until every file matches. Nobody presses anything.
 
+17. If the version notes say the data format changed, run `crm migrate` on the practice's data from your Mac as part of the same update: first `{"data": "<CLAUDE WORKSPACE FILES>", "user": "<your name>"}` to see what changes, then the same with `"confirm": true`.
+
+## Keeping the data healthy
+
+18. Once a month, and after any report of odd behaviour, run `check` on the practice's data from your Mac: `python3 -B crm/crm.py check` with `{"data": "<CLAUDE WORKSPACE FILES>"}`. It lists duplicate copies to merge, files that aren't `.md`, folders and values the tool doesn't recognise, entries still in the old notes format, and batch records older than 90 days. It changes nothing. Fix hand-edited values with the practice through the chat; ask their administrator to delete the old batch records.
+
 ## Ending a licence
 
-17. Remove the practice's accounts from `CRM System`. Google Drive takes the system off their Macs. Their client data stays in their own drive.
+19. Remove the practice's accounts from `CRM System`. Google Drive takes the system off their Macs. Their client data stays in their own drive.
